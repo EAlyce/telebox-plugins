@@ -94,8 +94,8 @@ cp telebox-plugins/plugins/*.ts /path/to/telebox/plugins/
 - `getstickers`
 - `gif`
 - `git_PR`
-- `google`
 - `goodnight`
+- `google`
 - `gt`
 - `his`
 - `hitokoto`
