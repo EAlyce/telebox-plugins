@@ -159,3 +159,15 @@ cp telebox-plugins/plugins/*.ts /path/to/telebox/plugins/
 
 本仓库不含任何密钥、token、session 与运行时数据；`assets/`、日志、缓存、
 备份文件已被 `.gitignore` 排除。
+
+## 维护方式
+
+本仓库按以下流程维护（人 + AI 协作）：
+
+1. **发现问题**：在 VPS 上运行 telebox 时出现报错或功能异常，先看日志定位。
+2. **改代码**：由 AI 助手（或维护者）修改源码，改前备份，只做确定安全的修复。
+3. **自检**：改完跑 `npx tsc --noEmit` 类型检查，重启 telebox 查日志确认
+   0 ERROR、插件正常加载。
+4. **确认后提交**：自检通过后由维护者确认，才提交推送到本公开仓库。
+5. **提交前脱敏**：逐行检查不含密钥、token、session、个人信息、服务器
+   IP/域名；缓存与运行时产物（node_modules、assets、logs、temp 等）不入库。
