@@ -1,0 +1,60 @@
+# dependencies / caches
+node_modules/
+.cache/
+.npm/
+.pnpm-store/
+.yarn/cache/
+.turbo/
+.plugin-cache/
+*.tsbuildinfo
+
+# runtime data / secrets
+config.json
+.env
+.env.*
+!.env-sample
+assets/*
+!assets/.gitkeep
+my_session/
+*.session
+*.session-journal
+session/
+sessions/
+
+# logs / temp / downloads / media cache
+logs/*
+!logs/.gitkeep
+temp/*
+!temp/.gitkeep
+tmp/
+downloads/
+*.log
+*.pid
+*.pid.lock
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# build outputs
+dist/
+build/
+out/
+coverage/
+.nyc_output/
+src/**/*.js
+src/**/*.js.map
+
+# backups / editor
+*.bak
+*.bak-*
+*.bak.*
+*~
+*.swp
+*.swo
+.DS_Store
+.idea/
+.vscode/
+
+# pm2
+.pm2/
