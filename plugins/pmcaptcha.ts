@@ -16,7 +16,8 @@ import { safeGetMessages } from "@utils/safeGetMessages";
 import { safeGetMe } from "@utils/authGuards";
 import { htmlEscape } from "@utils/htmlEscape";
 
-const PLUGIN_VERSION = "5.0.7";
+const PLUGIN_VERSION = "5.0.8";
+const REPORT_MESSAGE = "陌生人骚扰诈骗";
 
 function codeTag(value: any): string {
   return `<code>${htmlEscape(value)}</code>`;
@@ -132,10 +133,11 @@ const D = {
   WHITELIST: "whitelist_user_ids",
   VERIFIED:  "verified_users",
   FAILED:    "failed_users",
+  REPORTED:  "reported_users",
 } as const;
 
 interface VerifiedRecord { id: number; name: string; username?: string; time: string }
-interface FailedRecord   { id: number; name: string; username?: string; time: string; reason: "timeout" | "max_tries" }
+interface FailedRecord   { id: number; name: string; username?: string; time: string; reason: "timeout" | "max_tries" | "auto_block" }
 
 const DEFAULT_CONFIG = {
   [K.ENABLED]:         true,
@@ -171,6 +173,7 @@ const DEFAULT_DATA = {
   [D.WHITELIST]: [] as number[],
   [D.VERIFIED]:  [] as VerifiedRecord[],
   [D.FAILED]:    [] as FailedRecord[],
+  [D.REPORTED]:  [] as number[],
 };
 
 // ─── 数据库 ───────────────────────────────────────────────────────────────────
@@ -248,17 +251,14 @@ function get<T>(key: string, def: T): T {
   return v !== undefined ? v : def;
 }
 
+let writeQueue: Promise<void> = Promise.resolve();
 function set(key: string, value: any) {
   if (!dbReady) return;
-  if (key in DEFAULT_DATA) {
-    if (!dataDb) return;
-    dataDb.data[key] = value;
-    dataDb.write().catch(e => log(LogLevel.ERROR, `data write failed: ${key}`, e));
-  } else {
-    if (!configDb) return;
-    configDb.data[key] = value;
-    configDb.write().catch(e => log(LogLevel.ERROR, `config write failed: ${key}`, e));
-  }
+  const db = (key in DEFAULT_DATA) ? dataDb : configDb;
+  if (!db) return;
+  db.data[key] = value;
+  // Serialize writes: concurrent lowdb writes can interleave and lose updates.
+  writeQueue = writeQueue.then(() => db.write()).catch(e => log(LogLevel.ERROR, `db write failed: ${key}`, e));
 }
 
 const cfg = {
@@ -284,6 +284,7 @@ const cfg = {
   whitelist:   () => get<number[]>(D.WHITELIST, []),
   verified:    () => get<VerifiedRecord[]>(D.VERIFIED, []),
   failed:      () => get<FailedRecord[]>(D.FAILED, []),
+  reported:    () => get<number[]>(D.REPORTED, []),
   passActions: () => get<PassAction[]>(K.CAP_PASS_ACTIONS, []),
   // ── 自动过白规则访问器 ──
   initiative:      () => get<boolean>(K.INITIATIVE, true),
@@ -484,30 +485,99 @@ async function muteChat(client: TelegramClient, userId: number) {
   } catch (e) { log(LogLevel.ERROR, `mute failed ${userId}`, e); }
 }
 
-async function blockUser(client: TelegramClient, userId: number) {
+function floodWaitSeconds(e: any): number {
+  const m = String(e?.errorMessage ?? e?.message ?? e).match(/FLOOD_WAIT_(\d+)/);
+  return m ? Math.min(300, parseInt(m[1])) : 0;
+}
+
+async function withRetry<T>(label: string, fn: () => Promise<T>, attempts = 3): Promise<T> {
+  let lastErr: any;
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      const r = await fn();
+      if (r === false) throw new Error(`${label} returned false`);
+      return r;
+    } catch (e) {
+      lastErr = e;
+      log(LogLevel.WARN, `${label} attempt ${i}/${attempts} failed`, e);
+      if (i < attempts) {
+        const wait = floodWaitSeconds(e) || i * 2;
+        await new Promise(r => setTimeout(r, wait * 1000));
+      }
+    }
+  }
+  throw lastErr;
+}
+
+async function notifySelf(client: TelegramClient, text: string) {
   try {
-    const peer = await resolveInputPeer(client, userId);
-    await client.invoke(new Api.contacts.Block({ id: peer }));
+    const selfId = await getSelfId(client);
+    if (selfId) await client.sendMessage(selfId, { message: text, parseMode: "html" });
+  } catch (e) { log(LogLevel.WARN, "notifySelf failed", e); }
+}
+
+async function blockUser(client: TelegramClient, userId: number): Promise<boolean> {
+  try {
+    await withRetry(`block ${userId}`, async () => {
+      const peer = await resolveInputPeer(client, userId);
+      return await client.invoke(new Api.contacts.Block({ id: peer }));
+    });
     log(LogLevel.INFO, `Blocked ${userId}`);
-  } catch (e) { log(LogLevel.ERROR, `block failed ${userId}`, e); }
+    return true;
+  } catch (e) {
+    log(LogLevel.ERROR, `block failed after retries ${userId}`, e);
+    await notifySelf(client, `❌ PMCaptcha 拉黑失败：${userId}\n${htmlEscape(String((e as any)?.message ?? e))}`);
+    return false;
+  }
 }
 
 async function deleteHistory(client: TelegramClient, userId: number) {
   try {
     const peer = await resolveInputPeer(client, userId);
-    await client.invoke(new Api.messages.DeleteHistory({ peer, revoke: false, maxId: 0 }));
-    log(LogLevel.INFO, `Deleted history ${userId}`);
+    await client.invoke(new Api.messages.DeleteHistory({ peer, revoke: true, maxId: 0 }));
+    log(LogLevel.INFO, `Deleted history (revoke both sides) ${userId}`);
   } catch (e) { log(LogLevel.ERROR, `delete history failed ${userId}`, e); }
 }
 
-async function reportSpam(client: TelegramClient, userId: number) {
+const reportInFlight = new Set<number>();
+
+async function reportSpam(client: TelegramClient, userId: number): Promise<boolean> {
+  if (cfg.reported().includes(userId)) {
+    log(LogLevel.INFO, `Skip duplicate report ${userId} (already reported)`);
+    return true;
+  }
+  if (reportInFlight.has(userId)) {
+    log(LogLevel.INFO, `Skip duplicate report ${userId} (in flight)`);
+    return false;
+  }
+  reportInFlight.add(userId);
   try {
-    const peer = await resolveInputPeer(client, userId);
-    await client.invoke(new Api.account.ReportPeer({
-      peer, reason: new Api.InputReportReasonSpam(), message: "spam"
-    }));
-    log(LogLevel.INFO, `Reported ${userId}`);
-  } catch (e) { log(LogLevel.ERROR, `report failed ${userId}`, e); }
+    try {
+      await withRetry(`report ${userId}`, async () => {
+        const peer = await resolveInputPeer(client, userId);
+        return await client.invoke(new Api.account.ReportPeer({
+          peer, reason: new Api.InputReportReasonSpam(), message: REPORT_MESSAGE
+        }));
+      });
+    } catch (e) {
+      // Fallback: messages.reportSpam is the in-dialog spam report endpoint.
+      log(LogLevel.WARN, `account.ReportPeer failed for ${userId}, trying messages.ReportSpam`, e);
+      await withRetry(`reportSpam ${userId}`, async () => {
+        const peer = await resolveInputPeer(client, userId);
+        return await client.invoke(new Api.messages.ReportSpam({ peer }));
+      });
+    }
+    const list = cfg.reported();
+    if (!list.includes(userId)) { list.push(userId); set(D.REPORTED, list.slice(-5000)); }
+    log(LogLevel.INFO, `Reported ${userId} (${REPORT_MESSAGE})`);
+    return true;
+  } catch (e) {
+    log(LogLevel.ERROR, `report failed after retries ${userId}`, e);
+    await notifySelf(client, `❌ PMCaptcha 举报失败：${userId}\n${htmlEscape(String((e as any)?.message ?? e))}`);
+    return false;
+  } finally {
+    reportInFlight.delete(userId);
+  }
 }
 
 async function unmuteChat(client: TelegramClient, userId: number) {
@@ -532,20 +602,13 @@ async function unarchiveChat(client: TelegramClient, userId: number) {
 async function runFailActions(client: TelegramClient, userId: number) {
   await archiveChat(client, userId);
   await muteChat(client, userId);
-
-  for (const a of cfg.failActions()) {
-    if (a === FailAction.BLOCK)  await blockUser(client, userId);
-    if (a === FailAction.DELETE) {
-      try {
-        const peer = await resolveInputPeer(client, userId);
-        await client.invoke(new Api.messages.DeleteHistory({ peer, revoke: true, maxId: 0 }));
-        log(LogLevel.INFO, `Deleted history (revoke both sides) ${userId}`);
-      } catch (e) { log(LogLevel.ERROR, `delete failed ${userId}`, e); }
-    }
-    if (a === FailAction.REPORT)  await reportSpam(client, userId);
-    if (a === FailAction.MUTE)    await muteChat(client, userId);
-    if (a === FailAction.ARCHIVE) await archiveChat(client, userId);
-  }
+  const actions = [...new Set(cfg.failActions())];
+  // Order matters: report first (blocking/deleting first can make the
+  // report fail), then block, then delete history last.
+  if (actions.includes(FailAction.REPORT)) await reportSpam(client, userId);
+  if (actions.includes(FailAction.BLOCK))  await blockUser(client, userId);
+  if (actions.includes(FailAction.DELETE)) await deleteHistory(client, userId);
+  // mute/archive already done above; kick/ban are group-only and rejected at set time.
 }
 
 async function runPassActions(client: TelegramClient, userId: number) {
@@ -1344,24 +1407,9 @@ async function runAutoRules(client: TelegramClient, userId: number, message: Api
  */
 async function executeBlockActions(client: TelegramClient, userId: number) {
   try {
-    await archiveChat(client, userId);
-    await muteChat(client, userId);
-    const actions = cfg.failActions();
-    for (const action of actions) {
-      switch (action) {
-        case FailAction.BLOCK:
-          try { await client.invoke(new Api.contacts.Block({ id: peerTarget(userId) })); } catch {}
-          break;
-        case FailAction.REPORT:
-          try { await client.invoke(new Api.account.ReportPeer({ peer: peerTarget(userId), reason: new Api.InputReportReasonSpam(), message: "" })); } catch {}
-          break;
-        case FailAction.DELETE:
-          try { await client.invoke(new Api.messages.DeleteHistory({ peer: peerTarget(userId), maxId: 0, justClear: false, revoke: true })); } catch {}
-          break;
-      }
-    }
+    await runFailActions(client, userId);
     const name = await getDisplayName(client, userId).catch(() => String(userId));
-    rec.addFailed(userId, name, "max_tries", usernameCache.get(userId));
+    rec.addFailed(userId, name, "auto_block", usernameCache.get(userId));
     log(LogLevel.INFO, `Auto-block actions executed for user ${userId}`);
   } catch (e) {
     log(LogLevel.ERROR, `executeBlockActions failed for ${userId}`, e);
@@ -1626,7 +1674,7 @@ function helpText(section?: string): string {
 <b>失败/通过操作</b>（可复选，空格分隔）
 • <code>${p}pmc set fail block</code> / <code>屏蔽</code> — 屏蔽用户
 • <code>${p}pmc set fail delete</code> / <code>删除</code> — 双方撤回全部对话
-• <code>${p}pmc set fail report</code> / <code>举报</code> — 举报为垃圾信息
+• <code>${p}pmc set fail report</code> / <code>举报</code> — 举报（陌生人骚扰诈骗，举报成功后再拉黑）
 • <code>${p}pmc set fail mute</code> / <code>静音</code> — 永久静音（默认已执行）
 • <code>${p}pmc set fail archive</code> / <code>归档</code> — 归档（默认已执行）
 • <code>${p}pmc set pass unmute</code> / <code>取消静音</code> — 验证通过后取消静音
@@ -1943,7 +1991,7 @@ const pmcaptcha = async (message: Api.Message) => {
                 `英文 / 中文 均可：\n` +
                 `<code>block</code>   / <code>屏蔽</code>   — 屏蔽用户\n` +
                 `<code>delete</code>  / <code>删除</code>   — 双方撤回全部对话\n` +
-                `<code>report</code>  / <code>举报</code>   — 举报为垃圾信息\n` +
+                `<code>report</code>  / <code>举报</code>   — 举报（陌生人骚扰诈骗，举报成功后再拉黑）\n` +
                 `<code>mute</code>    / <code>静音</code>   — 永久静音（失败时默认已执行）\n` +
                 `<code>archive</code> / <code>归档</code>   — 归档（失败时默认已执行）\n` +
                 `<code>none</code>    / <code>无</code>     — 清除所有额外操作\n\n` +
@@ -1961,8 +2009,10 @@ const pmcaptcha = async (message: Api.Message) => {
             const bad: string[]       = [];
             for (const s of subs) {
               const resolved = resolveFailAction(s);
-              if (resolved) valid.push(resolved);
-              else bad.push(s);
+              // kick/ban only work in groups; in private chat they would silently do nothing.
+              if (resolved && resolved !== FailAction.KICK && resolved !== FailAction.BAN) {
+                if (!valid.includes(resolved)) valid.push(resolved);
+              } else bad.push(s);
             }
             if (bad.length) {
               await edit(
@@ -2308,7 +2358,8 @@ const pmcaptcha = async (message: Api.Message) => {
 
         const rLbl: Record<FailedRecord["reason"], string> = {
           timeout:   "⏰ 超时",
-          max_tries: "❌ 次数耗尽"
+          max_tries: "❌ 次数耗尽",
+          auto_block: "🚫 自动拦截"
         };
 
         // record（无子命令）：摘要
