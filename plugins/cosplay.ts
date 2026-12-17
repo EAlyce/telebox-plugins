@@ -3,7 +3,7 @@ import { Plugin, type PanelSettingsAdapter, type PanelSettingField } from "@util
 import { Api } from "teleproto";
 import { CustomFile } from "teleproto/client/uploads";
 import { getPrefixes } from "@utils/pluginManager";
-import { npm_install } from "@utils/npm_install";
+import { pnpm_install } from "@utils/pnpm_install";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import * as fs from "fs";
 import * as path from "path";
@@ -14,8 +14,8 @@ let cheerio: typeof import("cheerio");
 let pLimit: typeof import("p-limit").default;
 
 async function loadDependencies(): Promise<void> {
-  npm_install("cheerio");
-  npm_install("p-limit");
+  pnpm_install("cheerio");
+  pnpm_install("p-limit");
 
   cheerio = await import("cheerio");
   pLimit = (await import("p-limit")).default;

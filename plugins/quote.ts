@@ -127,7 +127,7 @@ function requireLocal(pkg: string): any {
   } catch (err: any) {
     if (err?.code === "MODULE_NOT_FOUND" || err?.code === "ERR_MODULE_NOT_FOUND") {
       throw new Error(
-        `quote 缺少本地依赖 ${pkg}，已禁用运行时自动安装。请手动执行: npm install ${pkg}`,
+        `quote 缺少本地依赖 ${pkg}，已禁用运行时自动安装。请手动执行: pnpm add ${pkg}`,
       );
     }
     throw err;

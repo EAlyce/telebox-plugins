@@ -569,11 +569,11 @@ async function tryGetCanvas(): Promise<any> {
     log(LogLevel.INFO, "canvas module loaded");
     return _canvas;
   } catch (e) {
-    // Never auto-install at runtime: a synchronous `npm install` blocks the
+    // Never auto-install at runtime: a synchronous `pnpm install` blocks the
     // whole plugin (event loop) for minutes and pulls unpinned code.
     // Image captcha falls back to math; install manually to enable it.
     _canvasLoadFailed = true;
-    log(LogLevel.ERROR, "canvas module unavailable; image captcha will fall back to math. Install manually: npm install canvas", e);
+    log(LogLevel.ERROR, "canvas module unavailable; image captcha will fall back to math. Install manually: pnpm add canvas", e);
     return false;
   }
 }

@@ -166,10 +166,10 @@ class DependencyManager {
   private static requiredPackages: string[] = [];
 
   static async checkAndInstallDependencies(): Promise<boolean> {
-    // 不再运行时自动 npm install；缺失只提示手动安装
+    // 不再运行时自动 pnpm install；缺失只提示手动安装
     for (const pkg of this.requiredPackages) {
       if (!(await this.isPackageInstalled(pkg))) {
-        console.warn(`[music] 缺少依赖 ${pkg}，请手动安装: npm install ${pkg}`);
+        console.warn(`[music] 缺少依赖 ${pkg}，请手动安装: pnpm add ${pkg}`);
         return false;
       }
     }

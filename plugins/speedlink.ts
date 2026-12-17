@@ -196,8 +196,8 @@ async function installDependencies(msg: Api.Message): Promise<void> {
     try {
       require.resolve("better-sqlite3");
     } catch (e: any) {
-      console.log("[INSTALLING] 'better-sqlite3' not found. Installing via npm...");
-      await execFileAsync("npm", ["install", "better-sqlite3"], { cwd: "/root/telebox" });
+      console.log("[INSTALLING] 'better-sqlite3' not found. Installing via pnpm...");
+      await execFileAsync("pnpm", ["add", "better-sqlite3"], { cwd: "/root/telebox" });
       console.log("[SUCCESS] Installed 'better-sqlite3'.");
     }
     try {
