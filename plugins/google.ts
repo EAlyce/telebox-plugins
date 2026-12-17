@@ -33,6 +33,7 @@ const help_text = `🔍 <b>Google 搜索</b>
 • <code>${mainPrefix}google &lt;关键词&gt;</code>
 • <code>${mainPrefix}g &lt;关键词&gt;</code>
 • <code>${mainPrefix}google &lt;关键词&gt; -n 5</code> — 条数 1–${MAX_LIMIT}
+• 回复一条消息发 <code>${mainPrefix}google</code> — 用被回复消息的文本搜索（带词则优先用带的词）
 
 <b>链路（自动）：</b>
 1. 直抓 Google 结果页（机房 IP 可能被拦截）
@@ -141,6 +142,22 @@ async function fetchFirecrawl(query: string, limit: number): Promise<SearchResul
   }
 }
 
+async function getRepliedText(msg: Api.Message): Promise<string | null> {
+  const replyId =
+    (msg as any).replyToMsgId ??
+    (msg as any).replyTo?.replyToMsgId ??
+    null;
+  if (!replyId) return null;
+  try {
+    const getter = (msg as any).getReplyMessage;
+    if (typeof getter === "function") {
+      const replied = await getter.call(msg);
+      return String(replied?.text ?? replied?.message ?? "").trim();
+    }
+  } catch {}
+  return "";
+}
+
 async function handleSearch(msg: Api.Message): Promise<void> {
   const client = await getGlobalClient();
   if (!client) {
@@ -150,14 +167,22 @@ async function handleSearch(msg: Api.Message): Promise<void> {
   const parts = String(msg.text ?? "").trim().split(/\s+/).filter(Boolean);
   const rawArgs = parts.slice(1);
   const sub = (rawArgs[0] || "").toLowerCase();
-  if (!rawArgs.length || sub === "help" || sub === "h") {
+  if (sub === "help" || sub === "h") {
     await msg.edit({ text: help_text, parseMode: "html" });
     return;
   }
-  const { query, limit } = parseLimitAndQuery(rawArgs);
+  let { query, limit } = parseLimitAndQuery(rawArgs);
   if (!query) {
-    await msg.edit({ text: help_text, parseMode: "html" });
-    return;
+    const replied = await getRepliedText(msg);
+    if (replied === null) {
+      await msg.edit({ text: help_text, parseMode: "html" });
+      return;
+    }
+    if (!replied) {
+      await msg.edit({ text: "❌ 被回复的消息没有文本，无法搜索", parseMode: "html" });
+      return;
+    }
+    query = replied.replace(/\s+/g, " ").slice(0, 200);
   }
   if (query.length > 200) {
     await msg.edit({ text: "❌ 关键词过长（最多 200 字符）", parseMode: "html" });
