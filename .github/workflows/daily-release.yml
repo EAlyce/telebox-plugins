@@ -1,0 +1,64 @@
+name: Daily Release
+
+on:
+  schedule:
+    # 每天北京时间 01:00（UTC 前一天 17:00）
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check new commits and release patch version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          LATEST=$(git tag --list 'v*' --sort=-v:refname | head -n1)
+          if [ -z "$LATEST" ]; then LATEST="v0.0.0"; RANGE="HEAD"; else RANGE="${LATEST}..HEAD"; fi
+          echo "Latest tag: $LATEST"
+          # 只统计非 bot、非 [skip ci] 的提交，避免自动提交导致天天发版
+          COMMITS=$(git log $RANGE --pretty=format:'%H %an %s' | grep -v 'github-actions' | grep -v '\[skip ci\]' || true)
+          if [ -z "$COMMITS" ]; then
+            echo "No new commits since $LATEST, skip release."
+            exit 0
+          fi
+          VERSION=${LATEST#v}
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+          PATCH=$((PATCH + 1))
+          NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
+          echo "New version: $NEW_TAG"
+          {
+            echo "## $NEW_TAG 更新日志"
+            echo ""
+            echo "自 $LATEST 以来共 $(echo "$COMMITS" | wc -l) 个提交，详细如下："
+            echo ""
+            for sha in $(git log $RANGE --pretty=format:'%H' --reverse); do
+              subject=$(git log -1 --pretty=format:'%s' "$sha")
+              case "$subject" in *"[skip ci]"*) continue;; esac
+              echo "### $subject"
+              echo ""
+              echo "- 提交：\`$(git log -1 --pretty=format:'%h' "$sha")\`，作者 $(git log -1 --pretty=format:'%an' "$sha")，时间 $(git log -1 --pretty=format:'%ad' --date=format:'%Y-%m-%d %H:%M' "$sha")"
+              body=$(git log -1 --pretty=format:'%b' "$sha")
+              if [ -n "$body" ]; then echo ""; echo "$body"; fi
+              echo ""
+              echo "改动文件："
+              echo ""
+              echo '```'
+              git show --stat --format='' "$sha" | sed '/^$/d'
+              echo '```'
+              echo ""
+            done
+            echo "---"
+            echo "源码包使用 GitHub 自动生成的 Source code (zip / tar.gz)。"
+          } > /tmp/release-notes.md
+          gh release create "$NEW_TAG" --title "$NEW_TAG" --notes-file /tmp/release-notes.md
+          echo "Released $NEW_TAG"
