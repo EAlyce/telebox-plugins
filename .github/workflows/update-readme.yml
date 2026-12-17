@@ -24,7 +24,7 @@ jobs:
       - name: Update plugin count and list in README
         run: |
           python3 - <<'PY'
-          import os, re
+          import os, re, json
           files = sorted(f[:-3] for f in os.listdir("plugins") if f.endswith(".ts"))
           count = str(len(files))
           s = open("README.md").read()
@@ -32,16 +32,23 @@ jobs:
           listing = "\n".join("- `%s`" % f for f in files)
           s = re.sub(r"(<!-- PLUGIN_LIST -->\n).*?(\n<!-- /PLUGIN_LIST -->)", r"\g<1>" + listing + r"\g<2>", s, flags=re.S)
           open("README.md", "w").write(s)
+          index = {}
+          for name in files:
+              txt = open("plugins/%s.ts" % name, errors="ignore").read()
+              m = re.search(r"description[^=]*=\s*`([^`]{1,80})", txt) or re.search(r'description[^=]*=\s*"([^"]{1,80})', txt)
+              desc = m.group(1).split("\n")[0].strip() if m else ""
+              index[name] = {"url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/%s.ts?raw=true" % name, "desc": desc}
+          json.dump(index, open("plugins.json", "w"), ensure_ascii=False, indent=2)
           print("plugins:", count)
           PY
       - name: Commit if changed
         run: |
-          if git diff --quiet README.md; then
+          if git diff --quiet README.md plugins.json; then
             echo "README already up to date"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md
+          git add README.md plugins.json
           git commit -m "docs: auto-update plugin count in README [skip ci]"
           git push

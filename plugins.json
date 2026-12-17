@@ -1,0 +1,518 @@
+{
+  "aban": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/aban.ts?raw=true",
+    "desc": ""
+  },
+  "acron": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/acron.ts?raw=true",
+    "desc": "定时发送/转发/复制/置顶/取消置顶/删除消息/执行命令\\n\\n${help_text}"
+  },
+  "admin_board": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/admin_board.ts?raw=true",
+    "desc": ""
+  },
+  "aff": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/aff.ts?raw=true",
+    "desc": "✈️ 机场Affiliate信息管理"
+  },
+  "ai": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/ai.ts?raw=true",
+    "desc": "管理 API 配置"
+  },
+  "aitc": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/aitc.ts?raw=true",
+    "desc": ""
+  },
+  "annualreport": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/annualreport.ts?raw=true",
+    "desc": "📊 年度报告插件\\n\\n使用 ${getPrefixes()[0]}annualreport 生成您的Telegram年度报告"
+  },
+  "atadmins": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/atadmins.ts?raw=true",
+    "desc": ""
+  },
+  "atall": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/atall.ts?raw=true",
+    "desc": ""
+  },
+  "audio_to_voice": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/audio_to_voice.ts?raw=true",
+    "desc": "🎙️ <b>音频转语音</b><br/><br/>"
+  },
+  "autochangename": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/autochangename.ts?raw=true",
+    "desc": ""
+  },
+  "autodel": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/autodel.ts?raw=true",
+    "desc": "🕒 <b>定时自动删除消息</b><br/><br/>"
+  },
+  "autodelcmd": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/autodelcmd.ts?raw=true",
+    "desc": "🗑️ 自动删除命令消息插件"
+  },
+  "autorepeat": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/autorepeat.ts?raw=true",
+    "desc": ""
+  },
+  "banana": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/banana.ts?raw=true",
+    "desc": "Nano-Banana 图像编辑插件\\n\\n${help_text}"
+  },
+  "bgp": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/bgp.ts?raw=true",
+    "desc": "\\n🌐 BGP路由图查询工具\\n"
+  },
+  "biko": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/biko.ts?raw=true",
+    "desc": ""
+  },
+  "bin": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/bin.ts?raw=true",
+    "desc": "BIN 查询插件\\n\\n${help_text}"
+  },
+  "bizhi": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/bizhi.ts?raw=true",
+    "desc": "\\n高品质壁纸\\n\\n${help_text}"
+  },
+  "botmzt": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/botmzt.ts?raw=true",
+    "desc": "妹子图片插件 - 从 ${BOT_USERNAME} 获取各类图片\\n\\n${help_text}"
+  },
+  "bs": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/bs.ts?raw=true",
+    "desc": "保送被回复的消息至指定目标\\n\\n${helpText}"
+  },
+  "bulk_delete": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/bulk_delete.ts?raw=true",
+    "desc": "回复消息并使用 ${mainPrefix}bd, 删除从被回复的消息到当前指令之间的所有消息。或使用 ${mainPrefix}bd ＜数字＞ 删除您最近的消息"
+  },
+  "calc": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/calc.ts?raw=true",
+    "desc": ""
+  },
+  "checkapi": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/checkapi.ts?raw=true",
+    "desc": "🔍 API 检测 v6\\n\\n传入 URL + Key 即可自动识别、查余额、测速。\\n所有子命令均支持直接传入网址和密钥，无需预先保存。\\n\\n用法：\\n<b"
+  },
+  "checkin": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/checkin.ts?raw=true",
+    "desc": ""
+  },
+  "clean": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/clean.ts?raw=true",
+    "desc": ""
+  },
+  "clean_member": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/clean_member.ts?raw=true",
+    "desc": ""
+  },
+  "clear_sticker": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/clear_sticker.ts?raw=true",
+    "desc": "🧹 <b>清理群内贴纸消息</b><br/><br/>"
+  },
+  "codex_image": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/codex_image.ts?raw=true",
+    "desc": "通过codex调用gpt-image-2\\n\\n"
+  },
+  "collectbot": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/collectbot.ts?raw=true",
+    "desc": "收藏bot接管：所有媒体用MTProto下载归类到OpenList，一条消息编辑进度"
+  },
+  "convert": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/convert.ts?raw=true",
+    "desc": ""
+  },
+  "copy_sticker_set": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/copy_sticker_set.ts?raw=true",
+    "desc": "📦 <b>复制贴纸包</b><br/><br/>"
+  },
+  "cosplay": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/cosplay.ts?raw=true",
+    "desc": ""
+  },
+  "crazy4": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/crazy4.ts?raw=true",
+    "desc": "疯狂星期四文案插件\\n\\n${help_text}"
+  },
+  "cy": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/cy.ts?raw=true",
+    "desc": "词云"
+  },
+  "da": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/da.ts?raw=true",
+    "desc": "群组消息批量删除插件\\n\\n${help_text}"
+  },
+  "dbdj": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/dbdj.ts?raw=true",
+    "desc": "点兵点将\\n<code>${mainPrefix}dbdj 消息数 人数 文案</code> - 从最近的消息中随机抽取指定人数的用户"
+  },
+  "dc": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/dc.ts?raw=true",
+    "desc": "获取指定用户或当前群组/频道的 DC"
+  },
+  "deepwiki": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/deepwiki.ts?raw=true",
+    "desc": ""
+  },
+  "dig": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/dig.ts?raw=true",
+    "desc": "调用系统 dig 命令进行查询并显示 IP 归属地及 ASN"
+  },
+  "diss": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/diss.ts?raw=true",
+    "desc": "🗣️ 儒雅随和版祖安语录"
+  },
+  "dme": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/dme.ts?raw=true",
+    "desc": "智能防撤回删除插件\\n\\n${help_text}"
+  },
+  "duckduckgo": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/duckduckgo.ts?raw=true",
+    "desc": "DuckDuckGo 搜索（TLS 伪装 + Firecrawl 回退）\\n\\n${help_text}"
+  },
+  "eat": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/eat.ts?raw=true",
+    "desc": "${help_text}"
+  },
+  "eatgif": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/eatgif.ts?raw=true",
+    "desc": "生成头像融合动图\\n\\n${help_text}"
+  },
+  "encode": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/encode.ts?raw=true",
+    "desc": "编码解码工具插件\\n\\n${help_text}"
+  },
+  "epic": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/epic.ts?raw=true",
+    "desc": ""
+  },
+  "exec": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/exec.ts?raw=true",
+    "desc": "运行命令（仅主人本人，sudo/代触发一律拒绝；命令以服务进程权限执行）"
+  },
+  "fadian": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/fadian.ts?raw=true",
+    "desc": "从远程配置随机生成发电语录\\n\\n${help_text}"
+  },
+  "fbi": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/fbi.ts?raw=true",
+    "desc": "FBI 跨群组追踪\\n\\n${HELP}"
+  },
+  "getstickers": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/getstickers.ts?raw=true",
+    "desc": "🧩 <b>贴纸包打包下载</b><br/><br/>"
+  },
+  "gif": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/gif.ts?raw=true",
+    "desc": "GIF 和视频转贴纸插件"
+  },
+  "git_PR": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/git_PR.ts?raw=true",
+    "desc": "通过Git API管理PR\\n\\n${help_text}"
+  },
+  "goodnight": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/goodnight.ts?raw=true",
+    "desc": ""
+  },
+  "google": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/google.ts?raw=true",
+    "desc": "Google 搜索（直抓 + Firecrawl 回退）\\n\\n${help_text}"
+  },
+  "gt": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/gt.ts?raw=true",
+    "desc": ""
+  },
+  "his": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/his.ts?raw=true",
+    "desc": "消息历史查询插件\\n\\n${help_text}"
+  },
+  "hitokoto": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/hitokoto.ts?raw=true",
+    "desc": ""
+  },
+  "httpcat": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/httpcat.ts?raw=true",
+    "desc": "\\nHTTP猫猫图片\\n\\n${help_text}"
+  },
+  "ids": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/ids.ts?raw=true",
+    "desc": "用户信息查询插件\\n\\n${help_text}"
+  },
+  "im": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/im.ts?raw=true",
+    "desc": ""
+  },
+  "ip": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/ip.ts?raw=true",
+    "desc": ""
+  },
+  "isalive": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/isalive.ts?raw=true",
+    "desc": "\\nisalive\\n\\n${help_text}"
+  },
+  "javdb": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/javdb.ts?raw=true",
+    "desc": "JavDB 番号查询\\n\\n${help_text}"
+  },
+  "jupai": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/jupai.ts?raw=true",
+    "desc": "\\n举牌小人\\n\\n${help_text}"
+  },
+  "keep_online": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/keep_online.ts?raw=true",
+    "desc": "${help_text}"
+  },
+  "keyword": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/keyword.ts?raw=true",
+    "desc": "关键词回复管理"
+  },
+  "kkp": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/kkp.ts?raw=true",
+    "desc": "🎲 随机色色视频获取\\n\\n${help_text}"
+  },
+  "komari": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/komari.ts?raw=true",
+    "desc": ""
+  },
+  "listusernames": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/listusernames.ts?raw=true",
+    "desc": ""
+  },
+  "lottery": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/lottery.ts?raw=true",
+    "desc": ""
+  },
+  "lu_bs": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/lu_bs.ts?raw=true",
+    "desc": ""
+  },
+  "manage_admin": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/manage_admin.ts?raw=true",
+    "desc": "\\n管理管理员\\n\\n${help_text}"
+  },
+  "mode": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/mode.ts?raw=true",
+    "desc": "📌 消息模式插件\\n\\n${help_text}"
+  },
+  "moyu": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/moyu.ts?raw=true",
+    "desc": "摸鱼日报"
+  },
+  "music": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/music.ts?raw=true",
+    "desc": "🎵 <b>音乐下载助手</b>"
+  },
+  "music_bot": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/music_bot.ts?raw=true",
+    "desc": "\\n多音源音乐搜索\\n${help_text}"
+  },
+  "music_hub": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/music_hub.ts?raw=true",
+    "desc": "Music Hub 多音源音乐搜索和下载\\n\\n${helpText}"
+  },
+  "netease": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/netease.ts?raw=true",
+    "desc": "\\nnetease\\n\\n${help_text}"
+  },
+  "news": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/news.ts?raw=true",
+    "desc": "🔧 <b>NEWS</b>"
+  },
+  "nezha": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/nezha.ts?raw=true",
+    "desc": ""
+  },
+  "nodeseek": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/nodeseek.ts?raw=true",
+    "desc": "NodeSeek 论坛每日签到，领取鸡腿"
+  },
+  "ntp": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/ntp.ts?raw=true",
+    "desc": "\\nNTP 对时\\n\\n${help_text}"
+  },
+  "openlist": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/openlist.ts?raw=true",
+    "desc": "\\nOpenList 管理\\n\\n${helpText}"
+  },
+  "oxost": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/oxost.ts?raw=true",
+    "desc": "文件上传到 0x0.st\\n\\n${help_text}"
+  },
+  "pangu": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/pangu.ts?raw=true",
+    "desc": "📝 Pangu 消息格式化插件\\n\\n${help_text}"
+  },
+  "paolu": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/paolu.ts?raw=true",
+    "desc": "群组一键跑路插件 - 删除消息并禁言所有成员\\n\\n${help_text}"
+  },
+  "parsehub": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/parsehub.ts?raw=true",
+    "desc": "\\n${pluginName}\\n\\n${helpText}"
+  },
+  "pic_to_sticker": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/pic_to_sticker.ts?raw=true",
+    "desc": ""
+  },
+  "pmcaptcha": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/pmcaptcha.ts?raw=true",
+    "desc": ""
+  },
+  "portball": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/portball.ts?raw=true",
+    "desc": "🔇 临时禁言工具 - 回复消息实现XX秒禁言"
+  },
+  "premium": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/premium.ts?raw=true",
+    "desc": "🎁 群组大会员统计插件"
+  },
+  "qr": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/qr.ts?raw=true",
+    "desc": "📱 QR 二维码插件"
+  },
+  "quote": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/quote.ts?raw=true",
+    "desc": ""
+  },
+  "rate": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/rate.ts?raw=true",
+    "desc": "加密货币汇率查询 & 数量换算\\n\\n${help_text}"
+  },
+  "restore_pin": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/restore_pin.ts?raw=true",
+    "desc": ""
+  },
+  "rev": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/rev.ts?raw=true",
+    "desc": "🔄 <b>反转插件</b>"
+  },
+  "save": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/save.ts?raw=true",
+    "desc": ""
+  },
+  "say": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/say.ts?raw=true",
+    "desc": ""
+  },
+  "search": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/search.ts?raw=true",
+    "desc": "强大的多频道资源搜索插件，具备高级功能："
+  },
+  "sendat": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/sendat.ts?raw=true",
+    "desc": ""
+  },
+  "service": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/service.ts?raw=true",
+    "desc": ""
+  },
+  "shift": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/shift.ts?raw=true",
+    "desc": "智能转发助手 - 自动转发消息到指定目标\\n\\n${help_text}"
+  },
+  "soutu": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/soutu.ts?raw=true",
+    "desc": "回复图片进行搜图\\n\\n${help_text}"
+  },
+  "speedlink": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/speedlink.ts?raw=true",
+    "desc": "⚡️ 网络速度测试工具 (多服务器)\\n\\n${HELP_TEXT}"
+  },
+  "speedtest": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/speedtest.ts?raw=true",
+    "desc": "⚡️ 网络速度测试工具 | SpeedTest by Ookla\\n${help_txt}"
+  },
+  "ssh": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/ssh.ts?raw=true",
+    "desc": "SSH管理和服务器配置\\n\\n${help_text}"
+  },
+  "sticker": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/sticker.ts?raw=true",
+    "desc": ""
+  },
+  "sticker_to_pic": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/sticker_to_pic.ts?raw=true",
+    "desc": ""
+  },
+  "sub": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/sub.ts?raw=true",
+    "desc": "Sub-Store 管理\\n\\n"
+  },
+  "subinfo": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/subinfo.ts?raw=true",
+    "desc": "📈 <b>订阅链接多维度查询工具</b>"
+  },
+  "sum": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/sum.ts?raw=true",
+    "desc": "群消息总结插件\\n\\n${help_text}"
+  },
+  "sunremove": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/sunremove.ts?raw=true",
+    "desc": "一键解除被自己做掉的用户\\n用法: ${mainPrefix}sunremove（在群里发送）"
+  },
+  "t": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/t.ts?raw=true",
+    "desc": ""
+  },
+  "teletype": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/teletype.ts?raw=true",
+    "desc": ""
+  },
+  "theme": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/theme.ts?raw=true",
+    "desc": "🎨 主题转换 · 四端 + 云端"
+  },
+  "tmp_admin": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/tmp_admin.ts?raw=true",
+    "desc": "\\n临时管理员\\n\\n${helpText}"
+  },
+  "trace": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/trace.ts?raw=true",
+    "desc": "自动回应消息。\\n\\n${help_text}"
+  },
+  "tts": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/tts.ts?raw=true",
+    "desc": ""
+  },
+  "uai": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/uai.ts?raw=true",
+    "desc": ""
+  },
+  "warp": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/warp.ts?raw=true",
+    "desc": "Cloudflare WARP 管理\\n\\n${helpText}"
+  },
+  "weather": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/weather.ts?raw=true",
+    "desc": "🌡️ <b>温度:</b> ${current.temperature_2m}°C\\n"
+  },
+  "whois": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/whois.ts?raw=true",
+    "desc": ""
+  },
+  "xmsl": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/xmsl.ts?raw=true",
+    "desc": "🤢 <b>羡慕死了插件 - 快速赛博乞讨</b>"
+  },
+  "yinglish": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/yinglish.ts?raw=true",
+    "desc": "💋 <b>淫语翻译</b><br/><br/>"
+  },
+  "yt-dlp": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/yt-dlp.ts?raw=true",
+    "desc": ""
+  },
+  "yvlu": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/yvlu.ts?raw=true",
+    "desc": "\\n生成文字语录贴纸\\n\\n${help_text}"
+  },
+  "zhijiao": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/zhijiao.ts?raw=true",
+    "desc": "\\n掷筊\\n强随机 使用 笅杯卦辞廿七句\\n${help_text}"
+  },
+  "zpr": {
+    "url": "https://github.com/EAlyce/telebox-plugins/blob/main/plugins/zpr.ts?raw=true",
+    "desc": "随机纸片人插件\\n\\n${help_text}"
+  }
+}
