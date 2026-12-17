@@ -8,6 +8,20 @@
 把需要的插件 `.ts` 文件拷贝到 telebox 的 `plugins/` 目录，然后在 Telegram
 里发送 `.reload` 热重载（或重启 telebox）：
 
+一键安装全部插件（在 telebox 目录下运行，远程拉取最新版）：
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EAlyce/telebox-plugins/main/install-plugins.sh)
+```
+
+指定 telebox 目录：
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EAlyce/telebox-plugins/main/install-plugins.sh) /path/to/telebox
+```
+
+手动安装：
+
 ```bash
 git clone https://github.com/EAlyce/telebox-plugins.git
 cp telebox-plugins/plugins/*.ts /path/to/telebox/plugins/
