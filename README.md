@@ -1,6 +1,6 @@
 # TeleBox Plugins
 
-个人维护的 TeleBox 插件集合，共 129 个插件，与核心仓库
+个人维护的 TeleBox 插件集合，共 <!-- PLUGIN_COUNT -->129<!-- /PLUGIN_COUNT --> 个插件，与核心仓库
 [EAlyce/telebox](https://github.com/EAlyce/telebox) 配套。
 
 ## 安装方式
@@ -38,8 +38,9 @@ cp telebox-plugins/plugins/*.ts /path/to/telebox/plugins/
 - 部分插件依赖原生模块（better-sqlite3 / sharp / canvas），换 Node 大版本
   时需在 telebox 目录重装依赖。
 
-## 插件清单（129）
+## 插件清单（<!-- PLUGIN_COUNT -->129<!-- /PLUGIN_COUNT -->）
 
+<!-- PLUGIN_LIST -->
 - `aban`
 - `acron`
 - `admin_board`
@@ -169,6 +170,7 @@ cp telebox-plugins/plugins/*.ts /path/to/telebox/plugins/
 - `yvlu`
 - `zhijiao`
 - `zpr`
+<!-- /PLUGIN_LIST -->
 
 ## 安全说明
 
