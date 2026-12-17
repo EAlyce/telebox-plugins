@@ -1,4 +1,5 @@
 import { openStore as JSONFilePreset } from "@utils/lowdbStore";
+import { userAgent } from "@utils/teleboxInfoHelper";
 import { Plugin , type PanelSettingsAdapter, type PanelSettingField } from "@utils/pluginBase";
 import { Api } from "teleproto";
 import { getGlobalClient } from "@utils/runtimeManager";
@@ -210,7 +211,7 @@ async function fetchServers(config: NeZhaConfig): Promise<Server[]> {
     maxContentLength: 5 * 1024 * 1024,
     headers: {
       Cookie: `nz-jwt=${token}`,
-      "User-Agent": "TeleBox-NeZha-Plugin/1.0",
+      "User-Agent": userAgent("NeZha-Plugin"),
     },
   });
 
@@ -248,7 +249,7 @@ async function fetchServiceMonitor(
       maxContentLength: 5 * 1024 * 1024,
       headers: {
         Cookie: `nz-jwt=${token}`,
-        "User-Agent": "TeleBox-NeZha-Plugin/1.0",
+        "User-Agent": userAgent("NeZha-Plugin"),
       },
     });
     if (response.data.success && response.data.data) {
@@ -282,7 +283,7 @@ async function fetchServiceMonitorFull(
       maxContentLength: 5 * 1024 * 1024,
       headers: {
         Cookie: `nz-jwt=${token}`,
-        "User-Agent": "TeleBox-NeZha-Plugin/1.0",
+        "User-Agent": userAgent("NeZha-Plugin"),
       },
     });
     if (response.data.success && response.data.data) {

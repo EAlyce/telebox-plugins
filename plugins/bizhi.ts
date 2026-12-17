@@ -18,6 +18,7 @@
  *   2. btstu.cn - fallback备用
  */
 import axios from "axios";
+import { userAgent } from "@utils/teleboxInfoHelper";
 import { getPrefixes } from "@utils/pluginManager";
 import { Plugin } from "@utils/pluginBase";
 import { Api } from "teleproto";
@@ -149,7 +150,7 @@ async function fetchFromWallhaven(categoryInfo: { category: string; tags: string
   const response = await axios.get(`${baseUrl}?${params}`, {
     timeout,
     headers: {
-      'User-Agent': 'TeleBox-Bot/1.0'
+      'User-Agent': userAgent("Bot")
     }
   });
   
@@ -185,7 +186,7 @@ async function fetchFromWallhaven(categoryInfo: { category: string; tags: string
     const retryResponse = await axios.get(`${baseUrl}?${params}`, {
       timeout,
       headers: {
-        'User-Agent': 'TeleBox-Bot/1.0'
+        'User-Agent': userAgent("Bot")
       }
     });
     
@@ -242,7 +243,7 @@ async function getWallpaper(lx: string): Promise<{imageBuffer: Buffer, filename:
       timeout: timeout * 2, // 原图较大，增加超时时间
       maxContentLength: 50 * 1024 * 1024, // 最大50MB
       headers: {
-        'User-Agent': 'TeleBox-Bot/1.0',
+        'User-Agent': userAgent("Bot"),
         'Referer': 'https://wallhaven.cc/',
         'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8'
       }

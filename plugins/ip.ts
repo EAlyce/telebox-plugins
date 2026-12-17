@@ -1,4 +1,5 @@
 import { Plugin } from "@utils/pluginBase";
+import { userAgent } from "@utils/teleboxInfoHelper";
 import { Api } from "teleproto";
 import axios from "axios";
 import { safeGetReplyMessage } from "@utils/safeGetMessages";
@@ -22,7 +23,7 @@ async function getIpInfo(query: string): Promise<any> {
     const response = await axios.get(apiUrl, {
       timeout: 15000,
       headers: {
-        "User-Agent": "TeleBox-IP-Plugin/1.0",
+        "User-Agent": userAgent("IP-Plugin"),
       },
     });
 

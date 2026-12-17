@@ -1,4 +1,5 @@
 import { Plugin } from "@utils/pluginBase";
+import { userAgent } from "@utils/teleboxInfoHelper";
 import { Api } from "teleproto";
 import { execFile } from "child_process";
 import util from "util";
@@ -70,7 +71,7 @@ async function getIpLocation(ip: string): Promise<string> {
     const response = await axios.get(`https://api.ip.sb/geoip/${ip}`, {
       timeout: 3000,
       headers: {
-        "User-Agent": "TeleBox-DNS-Plugin/1.0",
+        "User-Agent": userAgent("DNS-Plugin"),
       },
     });
 
@@ -102,7 +103,7 @@ async function getIpLocation(ip: string): Promise<string> {
       const response = await axios.get(`https://ipinfo.io/${ip}/json`, {
         timeout: 3000,
         headers: {
-          "User-Agent": "TeleBox-DNS-Plugin/1.0",
+          "User-Agent": userAgent("DNS-Plugin"),
         },
       });
 

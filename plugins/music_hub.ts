@@ -1,4 +1,5 @@
 import axios from "axios";
+import { userAgent } from "@utils/teleboxInfoHelper";
 import { Plugin , type PanelSettingsAdapter, type PanelSettingField } from "@utils/pluginBase";
 import { getGlobalClient } from "@utils/runtimeManager";
 import { getPrefixes } from "@utils/pluginManager";
@@ -512,7 +513,7 @@ class MusicHubPlugin extends Plugin {
       maxBodyLength: 5 * 1024 * 1024,
       responseType: "json",
       headers: {
-        "User-Agent": "TeleBox-MusicHub/1.0",
+        "User-Agent": userAgent("MusicHub"),
       },
       validateStatus: (status: number) => status >= 200 && status < 500,
     });
@@ -919,7 +920,7 @@ class MusicHubPlugin extends Plugin {
         maxContentLength: config.maxUploadBytes,
         maxBodyLength: config.maxUploadBytes,
         headers: {
-          "User-Agent": "TeleBox-MusicHub/1.0",
+          "User-Agent": userAgent("MusicHub"),
         },
       });
 

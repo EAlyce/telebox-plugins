@@ -1,4 +1,5 @@
 import { Plugin } from "@utils/pluginBase";
+import { userAgent } from "@utils/teleboxInfoHelper";
 import { Api } from "teleproto";
 import axios from "axios";
 import Database from "better-sqlite3";
@@ -222,7 +223,7 @@ async function makeRequest(url: string, endpoint: string): Promise<any> {
       timeout: 10000,
       headers: {
         Accept: "application/json",
-        "User-Agent": "TeleBox-Komari-Plugin/1.0",
+        "User-Agent": userAgent("Komari-Plugin"),
       },
     });
 
