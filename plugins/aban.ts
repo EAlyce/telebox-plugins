@@ -91,7 +91,6 @@ const HELP_TEXT = `<b>封禁管理</b>
 <code>${mainPrefix}refresh</code> 刷新管理群缓存
 
 目标：回复消息 / <code>@用户名</code> / <code>用户ID</code>，如 <code>${mainPrefix}mute 5m</code> 回复使用、<code>${mainPrefix}ban @用户名</code>
-目标是管理员时，命令后加 <code>true</code> 确认，如 <code>${mainPrefix}ban @用户名 true</code>
 <code>用户ID</code> 不要求对方在当前群；会从会话缓存与管理群解析
 基础群仅支持 kick/ban 移出，不支持 mute/unban/unmute`;
 
@@ -124,40 +123,38 @@ function splitArgs(messageText?: string | null): string[] {
 
 type ParsedArgs = {
   target?: string;
-  confirm: boolean;
   duration: number; // 0 = 永久（仅 mute）
   invalid?: string;
 };
 
 /**
- * 解析目标 / 确认位 / 禁言时长，顺序任意：
- * 回复 + `.mute 5m`、`.mute @user 5m`、`.ban @user true` 都可。
+ * 解析目标 / 禁言时长，顺序任意：
+ * 回复 + `.mute 5m`、`.mute @user 5m` 都可。
+ * 旧用法残留的 true/confirm/false 直接忽略，不当目标/时长。
  * 形似时长但格式错误（如 5min、5x、0m、999d）直接报错，
  * 绝不静默降级为永久禁言。裸数字始终是用户 ID，不是秒数。
  */
 function parseCommandArgs(args: string[], allowDuration: boolean): ParsedArgs {
   let target: string | undefined;
-  let confirm = false;
   let duration = 0;
   let durationSeen = false;
   for (const arg of args) {
     const lower = arg.toLowerCase();
-    if (lower === "true" || lower === "confirm") { confirm = true; continue; }
-    if (lower === "false") { continue; }
+    if (lower === "true" || lower === "confirm" || lower === "false") { continue; } // 旧确认位，兼容忽略
     if (allowDuration && /^\d+[smhd]$/i.test(arg)) {
-      if (durationSeen) return { confirm, duration, invalid: "时长只能填一个" };
+      if (durationSeen) return { duration, invalid: "时长只能填一个" };
       durationSeen = true;
       duration = parseTimeString(arg);
-      if (duration < 0) return { confirm, duration: 0, invalid: `时长无效：${arg}（可用 60s/5m/1h/1d，上限 366d）` };
+      if (duration < 0) return { duration: 0, invalid: `时长无效：${arg}（可用 60s/5m/1h/1d，上限 366d）` };
       continue;
     }
     if (allowDuration && /^\d+(\.\d+)?[a-z]+$/i.test(arg)) {
-      return { confirm, duration: 0, invalid: `时长格式无效：${arg}，请用如 60s/5m/1h/1d` };
+      return { duration: 0, invalid: `时长格式无效：${arg}，请用如 60s/5m/1h/1d` };
     }
     if (!target) target = arg;
     // 其余多余词（如备注）忽略，不当目标
   }
-  return { target, confirm, duration };
+  return { target, duration };
 }
 // __PURE_HELPERS_END__
 
@@ -695,21 +692,6 @@ async function resolveChannelInput(
   return await client.getInputEntity(group.id);
 }
 
-/**
- * 把 ManagedGroup 转成 PermissionManager 那一组方法能识别的 chatId。
- * - channel：返回 InputChannel（带 accessHash），走 Api.channels.GetParticipant
- * - basic group：返回 PeerChat-like 对象，让 getChatKind/getBasicGroupChatId 走 chat 路径
- */
-async function resolvePermissionTarget(
-  client: TelegramClient,
-  group: ManagedGroup
-): Promise<any> {
-  if (group.kind === 'chat') {
-    return { className: 'PeerChat', chatId: bigInt(group.id) };
-  }
-  return await resolveChannelInput(client, group);
-}
-
 class PermissionManager {
   private static getChatKind(chatId: any): ChatKind {
     const className = chatId?.className;
@@ -767,31 +749,6 @@ class PermissionManager {
       return false;
     } catch (error) {
       console.error(`[aban] 核查自身封禁权限失败: ${error instanceof Error ? error.message : error}`);
-      return null;
-    }
-  }
-
-  /** true=管理员 false=确定不是 null=无法核实（非未入群类错误） */
-  static async isTargetAdminChecked(
-    client: TelegramClient,
-    chatId: any,
-    userId: number,
-    participant?: any
-  ): Promise<boolean | null> {
-    try {
-      if (this.getChatKind(chatId) === 'chat') {
-        const participants = await this.getBasicGroupParticipants(client, chatId);
-        if (!participants) return null;
-        return this.isBasicAdmin(participants, userId);
-      }
-      const res = await client.invoke(
-        new Api.channels.GetParticipant({ channel: chatId, participant: participant ?? userId })
-      );
-      const p = res.participant;
-      return p instanceof Api.ChannelParticipantCreator || p instanceof Api.ChannelParticipantAdmin;
-    } catch (error: any) {
-      const m = error?.message || String(error || "");
-      if (/USER_NOT_PARTICIPANT|PARTICIPANT_ID_INVALID|USER_ID_INVALID/.test(m)) return false;
       return null;
     }
   }
@@ -1354,19 +1311,6 @@ class CommandHandlers {
         return;
       }
 
-      // 目标管理员确认：仅破坏性动作需要；unban/unmute 是恢复性动作，不拦
-      if (action === 'kick' || action === 'ban' || action === 'mute') {
-        const adminChecked = await PermissionManager.isTargetAdminChecked(
-          client, message.peerId, uid!, participant
-        );
-        if (adminChecked !== false && !parsed.confirm) {
-          await MessageManager.smartEdit(message, adminChecked
-            ? '⚠️ 目标是管理员，请在命令后加上 <code>true</code> 确认执行'
-            : '⚠️ 无法核实目标是否为管理员，请在命令后加上 <code>true</code> 确认执行');
-          return;
-        }
-      }
-
       // mute/unmute 前核查封禁状态：mute 不能把已封禁用户降级成禁言（等于解封），
       // unmute 不能顺手把封禁也解了。查询失败（undefined）时继续尝试。
       if ((action === 'mute' || action === 'unmute') && chatType === 'channel' && participant) {
@@ -1440,26 +1384,6 @@ class CommandHandlers {
     }
   }
 
-  /** 统计目标在多少管理群是管理员/无法核实（sb 用） */
-  private static async countAdminGroups(
-    client: TelegramClient,
-    groups: ManagedGroup[],
-    uid: number,
-    participant: any
-  ): Promise<number> {
-    const limit = (await ensurePLimit())(CONFIG.BATCH_CONCURRENCY);
-    const results = await Promise.allSettled(
-      groups.map((group) =>
-        limit(async () => {
-          const target = await resolvePermissionTarget(client, group);
-          const checked = await PermissionManager.isTargetAdminChecked(client, target, uid, participant);
-          return checked !== false; // 无法核实按管理员计，要求确认
-        })
-      )
-    );
-    return results.filter((r) => r.status === 'fulfilled' && r.value).length;
-  }
-
   private static summarizeReasons(details: BatchGroupFailure[]): string {
     const counts = new Map<string, number>();
     for (const item of details) {
@@ -1485,7 +1409,7 @@ class CommandHandlers {
     }
   }
 
-  // sb / unsb 共用：解析目标 → 管理群 → （sb 查管理员确认）→ 后台批量执行
+  // sb / unsb 共用：解析目标 → 管理群 → 后台批量执行（管理员目标同样直接执行）
   private static async handleSuper(
     client: TelegramClient,
     message: Api.Message,
@@ -1514,15 +1438,6 @@ class CommandHandlers {
         return;
       }
       const hasBasicGroups = groups.some((g) => g.kind === 'chat');
-
-      if (mode === 'ban' && !parsed.confirm) {
-        const adminGroups = await this.countAdminGroups(client, groups, uid!, participant);
-        if (adminGroups > 0) {
-          await MessageManager.smartEdit(message,
-            `⚠️ 目标在 ${adminGroups} 个管理群中是管理员或无法核实，请在命令后加上 <code>true</code> 确认执行`);
-          return;
-        }
-      }
 
       const display = UserResolver.formatUser(user, uid!);
       const status = await MessageManager.smartEdit(
