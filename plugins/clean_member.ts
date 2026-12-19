@@ -38,41 +38,6 @@ interface CacheData {
   users: UserInfo[];
 }
 
-const MAX_CACHE_ENTRIES = 50;
-const cache = new Map<string, { data: CacheData; timestamp: number }>();
-const CACHE_TTL = 24 * 60 * 60 * 1000;
-
-function trimCache(): void {
-  if (cache.size <= MAX_CACHE_ENTRIES) return;
-  const excess = cache.size - MAX_CACHE_ENTRIES;
-  let count = 0;
-  for (const key of Array.from(cache.keys())) {
-    if (count >= excess) break;
-    cache.delete(key);
-    count++;
-  }
-}
-
-function getCacheKey(chatId: number, mode: string, day: number): string {
-  return `${chatId}_${mode}_${day}`;
-}
-
-function getFromCache(chatId: number, mode: string, day: number): CacheData | null {
-  const key = getCacheKey(chatId, mode, day);
-  const cached = cache.get(key);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-    return cached.data;
-  }
-  cache.delete(key);
-  return null;
-}
-
-function setCache(chatId: number, mode: string, day: number, data: CacheData): void {
-  const key = getCacheKey(chatId, mode, day);
-  cache.set(key, { data, timestamp: Date.now() });
-  trimCache();
-}
-
 async function ensureDirectories(): Promise<void> {
   try {
     if (!fs.existsSync(CACHE_DIR)) {
@@ -84,9 +49,16 @@ async function ensureDirectories(): Promise<void> {
   }
 }
 
+function csvEscape(v: string): string {
+  let out = v;
+  if (/^[=+\-@\t\r]/.test(out)) out = "'" + out;
+  if (/[",\n\r]/.test(out)) out = '"' + out.replace(/"/g, '""') + '"';
+  return out;
+}
+
 async function generateReport(cacheData: CacheData): Promise<string> {
   await ensureDirectories();
-  const timestamp = new Date().toISOString().replace(/[:.]/g, "").slice(0, 15);
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "") + "_" + Math.random().toString(36).slice(2, 8);
   const reportFile = path.join(CACHE_DIR, `report_${cacheData.chat_id}_${cacheData.mode}_${cacheData.day}_${timestamp}.csv`);
   const modeNames: { [key: string]: string } = {
     "1": `未上线超过${cacheData.day}天`,
@@ -115,7 +87,7 @@ async function generateReport(cacheData: CacheData): Promise<string> {
       user.is_deleted ? "是" : "否",
     ]);
   }
-  const csvString = csvContent.map((row) => row.join(",")).join("\n");
+  const csvString = csvContent.map((row) => row.map((c) => csvEscape(String(c))).join(",")).join("\n");
   try {
     fs.writeFileSync(reportFile, "\ufeff" + csvString, "utf8");
     console.log(`Report generated: ${reportFile}`);
@@ -129,7 +101,7 @@ async function generateReport(cacheData: CacheData): Promise<string> {
 
 async function generateFailedReport(failedUsers: FailedUserInfo[], chatTitle: string, chatId: number): Promise<string> {
   await ensureDirectories();
-  const timestamp = new Date().toISOString().replace(/[:.]/g, "").slice(0, 15);
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "") + "_" + Math.random().toString(36).slice(2, 8);
   const reportFile = path.join(CACHE_DIR, `failed_${chatId}_${timestamp}.csv`);
   const csvContent = [
     ["群组清理失败用户报告"],
@@ -151,7 +123,7 @@ async function generateFailedReport(failedUsers: FailedUserInfo[], chatTitle: st
       user.error_message
     ]);
   }
-  const csvString = csvContent.map((row) => row.join(",")).join("\n");
+  const csvString = csvContent.map((row) => row.map((c) => csvEscape(String(c))).join(",")).join("\n");
   try {
     fs.writeFileSync(reportFile, "\ufeff" + csvString, "utf8");
     console.log(`Failed report generated: ${reportFile}`);
@@ -163,40 +135,21 @@ async function generateFailedReport(failedUsers: FailedUserInfo[], chatTitle: st
   return reportFile;
 }
 
-async function checkAdminPermissions(msg: Api.Message): Promise<boolean> {
+async function checkAdminPermissions(client: TelegramClient, channelEntity: any, needBan: boolean): Promise<boolean> {
   try {
-    if (!msg.peerId || !msg.client) return false;
-    const me = await msg.client.getMe();
-    try {
-      const result = await msg.client.invoke(new Api.channels.GetParticipant({
-        channel: msg.peerId,
-        participant: me.id
-      }));
-      if (result.participant instanceof Api.ChannelParticipantAdmin || 
-          result.participant instanceof Api.ChannelParticipantCreator) {
-        return true;
-      }
-    } catch (participantError) {
-      console.log('GetParticipant failed, trying alternative method:', participantError);
-    }
-    try {
-      const result = await msg.client.invoke(new Api.channels.GetParticipants({
-        channel: msg.peerId,
-        filter: new Api.ChannelParticipantsAdmins(),
-        offset: 0,
-        limit: 100,
-        hash: 0 as any
-      }));
-      if ('users' in result) {
-        const admins = result.users as Api.User[];
-        return admins.some(admin => Number(admin.id) === Number(me.id));
-      }
-    } catch (adminListError) {
-      console.log('GetParticipants admin list failed:', adminListError);
+    const me = await client.getMe();
+    const result = await client.invoke(new Api.channels.GetParticipant({
+      channel: channelEntity,
+      participant: me.id
+    }));
+    const p = result.participant;
+    if (p instanceof Api.ChannelParticipantCreator) return true;
+    if (p instanceof Api.ChannelParticipantAdmin) {
+      return needBan ? !!p.adminRights?.banUsers : true;
     }
     return false;
-  } catch (error) {
-    console.error('Permission check failed:', error);
+  } catch (error: any) {
+    console.error('Permission check failed:', error?.message || error);
     return false;
   }
 }
@@ -237,6 +190,16 @@ async function removeChatMember(client: TelegramClient, channelEntity: any, user
         changeInfo: true,
         inviteUsers: true,
         pinMessages: true,
+        manageTopics: true,
+        sendPhotos: true,
+        sendVideos: true,
+        sendRoundvideos: true,
+        sendAudios: true,
+        sendVoices: true,
+        sendDocs: true,
+        sendPlain: true,
+        sendReactions: true,
+        embedLinks: true,
       }),
     }));
     await sleep(2000 + Math.random() * 1000);
@@ -256,13 +219,24 @@ async function removeChatMember(client: TelegramClient, channelEntity: any, user
         changeInfo: false,
         inviteUsers: false,
         pinMessages: false,
+        manageTopics: false,
+        sendPhotos: false,
+        sendVideos: false,
+        sendRoundvideos: false,
+        sendAudios: false,
+        sendVoices: false,
+        sendDocs: false,
+        sendPlain: false,
+        sendReactions: false,
+        embedLinks: false,
       }),
     }));
     console.log(`用户 ${userId} 已移出并解封，可重新加入`);
   } catch (error: any) {
     console.error(`移出用户 ${userId} 失败:`, error);
-    if (error.errorMessage && error.errorMessage.includes("FLOOD_WAIT") && floodRetries < 5) {
-      const seconds = Math.min(parseInt(error.errorMessage.match(/\d+/)?.[0] || "60"), 3600);
+    if (error.errorMessage && error.errorMessage.includes("FLOOD_WAIT") && floodRetries < 3) {
+      const seconds = Number(error.seconds) || parseInt(error.errorMessage.match(/\d+/)?.[0] || "60");
+      if (seconds > 120) throw error; // 等太久不挂死任务，记为失败
       console.log(`遇到频率限制，等待 ${seconds} 秒后重试`);
       await sleep(seconds * 1000);
       await removeChatMember(client, channelEntity, user, floodRetries + 1);
@@ -288,9 +262,9 @@ function getLastOnlineDays(user: Api.User): number | null {
       return days;
     }
   } else if (user.status instanceof Api.UserStatusLastWeek) {
-    return 7;
+    return 3; // 隐私状态是区间：LastWeek 只保证超过约3天，不能当7天
   } else if (user.status instanceof Api.UserStatusLastMonth) {
-    return 30;
+    return 7; // LastMonth 只保证超过约7天，不能当30天误踢
   }
   return null;
 }
@@ -313,6 +287,8 @@ interface StreamProcessResult {
   totalRemoved: number;
   users: UserInfo[];
   failedUsers: FailedUserInfo[];
+  skippedProtected: number;
+  skippedErrors: number;
 }
 
 async function streamProcessMembers(options: StreamProcessOptions): Promise<StreamProcessResult> {
@@ -322,7 +298,9 @@ async function streamProcessMembers(options: StreamProcessOptions): Promise<Stre
     totalFound: 0,
     totalRemoved: 0,
     users: [],
-    failedUsers: []
+    failedUsers: [],
+    skippedProtected: 0,
+    skippedErrors: 0
   };
   // 先收集目标再统一移出：边删边 offset 分页会跳过成员
   const targets: { user: Api.User; info: UserInfo }[] = [];
@@ -349,12 +327,21 @@ async function streamProcessMembers(options: StreamProcessOptions): Promise<Stre
       }));
       if ("users" in participantsResult && participantsResult.users.length > 0) {
         const users = participantsResult.users as Api.User[];
+        const joinDate = new Map<number, number>();
+        const leftIds = new Set<number>();
+        for (const part of ((participantsResult as any).participants || [])) {
+          const pid = Number(part.userId);
+          if (part.date) joinDate.set(pid, Number(part.date));
+          if (part.left) leftIds.add(pid);
+        }
         result.totalScanned += users.length;
         for (const user of users) {
           const uid = Number(user.id);
           if (seenIds.has(uid)) continue;
           seenIds.add(uid);
-          if (adminIds.has(uid)) continue;
+          if (adminIds.has(uid) || user.bot || leftIds.has(uid)) { result.skippedProtected++; continue; }
+          const joinedAt = joinDate.get(uid);
+          const joinedDaysAgo = joinedAt ? (Date.now() / 1000 - joinedAt) / 86400 : null;
           let shouldProcess = false;
           if (mode === "1") {
             const lastOnlineDays = getLastOnlineDays(user);
@@ -362,6 +349,7 @@ async function streamProcessMembers(options: StreamProcessOptions): Promise<Stre
               shouldProcess = true;
             }
           } else if (mode === "2") {
+            if (joinedDaysAgo !== null && joinedDaysAgo <= day) { result.skippedProtected++; continue; }
             try {
               const userEntity = await client.getInputEntity(uid);
               const minDate = Math.floor(Date.now() / 1000) - day * 24 * 60 * 60;
@@ -384,9 +372,11 @@ async function streamProcessMembers(options: StreamProcessOptions): Promise<Stre
                 shouldProcess = true;
               }
             } catch (error) {
+              result.skippedErrors++;
               continue;
             }
           } else if (mode === "3") {
+            if (joinedDaysAgo !== null && joinedDaysAgo < 7) { result.skippedProtected++; continue; }
             try {
               const userEntity = await client.getInputEntity(uid);
               const res = await client.invoke(new Api.messages.Search({
@@ -408,6 +398,7 @@ async function streamProcessMembers(options: StreamProcessOptions): Promise<Stre
                 shouldProcess = true;
               }
             } catch (error) {
+              result.skippedErrors++;
               continue;
             }
           } else if (mode === "4") {
@@ -503,7 +494,7 @@ async function streamProcessMembers(options: StreamProcessOptions): Promise<Stre
   } catch (error) {
     console.error("Stream process error:", error);
     if (statusCallback) {
-      await statusCallback(`❌ 处理失败: ${error}`, true);
+      await statusCallback(`❌ 处理失败: ${htmlEscape(String((error as any)?.message || error))}`, true);
     }
     throw error;
   }
@@ -511,33 +502,22 @@ async function streamProcessMembers(options: StreamProcessOptions): Promise<Stre
 
 async function getAdminIds(client: TelegramClient, chatEntity: any): Promise<Set<number>> {
   const adminIds = new Set<number>();
-  try {
-    let offset = 0;
-    while (true) {
-      const result = await client.invoke(new Api.channels.GetParticipants({
-        channel: chatEntity,
-        filter: new Api.ChannelParticipantsAdmins(),
-        offset,
-        limit: 200,
-        hash: 0 as any,
-      }));
-      if (!("users" in result) || result.users.length === 0) break;
-      for (const admin of result.users as Api.User[]) adminIds.add(Number(admin.id));
-      if (result.users.length < 200) break;
-      offset += 200;
-    }
-  } catch (error) {
-    console.error("Failed to get admins:", error);
+  let offset = 0;
+  while (true) {
+    const result = await client.invoke(new Api.channels.GetParticipants({
+      channel: chatEntity,
+      filter: new Api.ChannelParticipantsAdmins(),
+      offset,
+      limit: 200,
+      hash: 0 as any,
+    }));
+    if (!("users" in result) || result.users.length === 0) break;
+    for (const admin of result.users as Api.User[]) adminIds.add(Number(admin.id));
+    if (result.users.length < 200) break;
+    offset += 200;
   }
+  if (adminIds.size === 0) throw new Error("管理员名单为空，已中止以防误踢");
   return adminIds;
-}
-
-async function checkCache(chatId: number, mode: string, day: number, statusCallback?: (message: string, forceUpdate?: boolean) => Promise<void>): Promise<CacheData | null> {
-  const cached = getFromCache(chatId, mode, day);
-  if (cached && statusCallback) {
-    await statusCallback(`📋 使用缓存: ${cached.total_found} 名用户`, true);
-  }
-  return cached;
 }
 
 function getHelpText(): string {
@@ -559,6 +539,8 @@ function getHelpText(): string {
 • <code>chat:-100xxx</code> - 指定群组ID(跨群查询)
 • <code>limit:100</code> - 限制最多移出100人
 • <code>search</code> - 仅搜索不移出（预览模式）
+• 管理员/机器人自动跳过；模式2入群未满天数、模式3入群未满7天自动跳过
+• 模式1/2 天数最少7天；参数写错直接报错，不会执行
 
 <b>💡 使用示例:</b>
 • <code>${mainPrefix}clean_member 1 30 search</code>
@@ -572,104 +554,75 @@ function getHelpText(): string {
 `;
 }
 
+const runningChats = new Set<string>();
+
 const clean_member = async (msg: Api.Message) => {
+  const lines = msg.text?.trim()?.split(/\r?\n/g) || [];
+  const parts = lines?.[0]?.split(/\s+/) || [];
+  const [, ...args] = parts;
+  const mode = (args[0] || "").toLowerCase();
+  if (!mode || mode === "help" || mode === "h") {
+    await msg.edit({ text: getHelpText(), parseMode: "html" });
+    return;
+  }
+  if (!["1", "2", "3", "4", "5"].includes(mode)) {
+    await msg.edit({ text: `❌ <b>未知模式</b>\n\n支持模式: 1-5\n\n${getHelpText()}`, parseMode: "html" });
+    return;
+  }
   const client = await getGlobalClient();
   if (!client) {
     await msg.edit({ text: "❌ 客户端未初始化", parseMode: "html" });
     return;
   }
-  if (!(await checkAdminPermissions(msg))) {
-    await msg.edit({ text: "❌ 权限不足，需要管理员权限", parseMode: "html" });
-    return;
-  }
-  const lines = msg.text?.trim()?.split(/\r?\n/g) || [];
-  const parts = lines?.[0]?.split(/\s+/) || [];
-  const [, ...args] = parts;
-  const mode = (args[0] || "").toLowerCase();
-  if (!mode) {
-    await msg.edit({
-      text: getHelpText(),
-      parseMode: "html"
-    });
-    return;
-  }
-  if (mode === "help" || mode === "h") {
-    await msg.edit({ text: getHelpText(), parseMode: "html" });
-    return;
-  }
+
+  // 严格参数校验：拼错/写错直接报错，绝不静默降级成无限制真删
   let day = 0;
   let onlySearch = false;
   let maxRemove: number | undefined = undefined;
-  let targetChatId: string | number | undefined = undefined;
-  
-  if (args.some((arg) => arg.toLowerCase() === "search")) {
-    onlySearch = true;
+  let targetChatId: number | undefined = undefined;
+  const rest = args.slice(1);
+  const positional: string[] = [];
+  for (const arg of rest) {
+    const lower = arg.toLowerCase();
+    if (lower === "search") {
+      onlySearch = true;
+    } else if (lower.startsWith("limit:")) {
+      const v = arg.slice(6);
+      if (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > 10000) {
+        await msg.edit({ text: "❌ <b>参数错误</b>\n\nlimit 必须是 1-10000 的整数，如 <code>limit:50</code>", parseMode: "html" });
+        return;
+      }
+      maxRemove = Number(v);
+    } else if (lower.startsWith("chat:")) {
+      const v = arg.slice(5);
+      if (!/^-?\d+$/.test(v)) {
+        await msg.edit({ text: "❌ <b>参数错误</b>\n\nchat 必须是数字群组ID，如 <code>chat:-1001234567890</code>", parseMode: "html" });
+        return;
+      }
+      targetChatId = Number(v);
+    } else if (/^\d+$/.test(arg)) {
+      positional.push(arg);
+    } else {
+      await msg.edit({ text: `❌ <b>未知参数</b>: <code>${htmlEscape(arg)}</code>\n\n只支持数字参数、<code>search</code>、<code>limit:数量</code>、<code>chat:群组ID</code>。拼错不会执行清理。`, parseMode: "html" });
+      return;
+    }
   }
-  
-  const limitArg = args.find((arg) => arg.toLowerCase().startsWith("limit:"));
-  if (limitArg) {
-    const limitValue = limitArg.split(":")[1];
-    const parsed = parseInt(limitValue);
-    if (!isNaN(parsed) && parsed > 0) {
-      maxRemove = parsed;
-    }
-  }
-  
-  const chatArg = args.find((arg) => arg.toLowerCase().startsWith("chat:"));
-  if (chatArg) {
-    const chatValue = chatArg.split(":")[1];
-    if (chatValue) {
-      targetChatId = chatValue;
-    }
-  }
-  if (mode === "1") {
-    if (args.length < 2) {
-      await msg.edit({
-        text: `❌ <b>参数不足</b>\n\n模式1需要指定天数\n💡 示例: <code>${mainPrefix}clean_member 1 7 search</code>`,
-        parseMode: "html",
-      });
+  if (mode === "1" || mode === "2" || mode === "3") {
+    if (positional.length !== 1) {
+      await msg.edit({ text: `❌ <b>参数不足</b>\n\n模式${mode}需要一个数字参数\n💡 示例: <code>${mainPrefix}clean_member ${mode} ${mode === "3" ? "5" : "30"} search</code>`, parseMode: "html" });
       return;
     }
-    day = parseInt(args[1]);
-    if (isNaN(day) || day < 1) {
-      await msg.edit({ text: `❌ <b>参数错误</b>\n\n天数必须为正整数`, parseMode: "html" });
+    day = Number(positional[0]);
+    if (day < 1 || day > 3650) {
+      await msg.edit({ text: "❌ <b>参数错误</b>\n\n参数必须在 1-3650 之间", parseMode: "html" });
       return;
     }
-    day = Math.max(day, 7);
-  } else if (mode === "2") {
-    if (args.length < 2) {
-      await msg.edit({
-        text: `❌ <b>参数不足</b>\n\n模式2需要指定天数\n💡 示例: <code>${mainPrefix}clean_member 2 30 search</code>`,
-        parseMode: "html",
-      });
+    if ((mode === "1" || mode === "2") && day < 7) {
+      await msg.edit({ text: "❌ <b>参数错误</b>\n\n模式1/2 天数最少 7 天（上线状态精度有限，太小会误踢）", parseMode: "html" });
       return;
     }
-    day = parseInt(args[1]);
-    if (isNaN(day) || day < 1) {
-      await msg.edit({ text: `❌ <b>参数错误</b>\n\n天数必须为正整数`, parseMode: "html" });
-      return;
-    }
-    day = Math.max(day, 7);
-  } else if (mode === "3") {
-    if (args.length < 2) {
-      await msg.edit({
-        text: `❌ <b>参数不足</b>\n\n模式3需要指定发言数\n💡 示例: <code>${mainPrefix}clean_member 3 5 search</code>`,
-        parseMode: "html",
-      });
-      return;
-    }
-    day = parseInt(args[1]);
-    if (isNaN(day) || day < 1) {
-      await msg.edit({ text: `❌ <b>参数错误</b>\n\n发言数必须为正整数`, parseMode: "html" });
-      return;
-    }
-  } else if (mode === "4" || mode === "5") {
-    day = 0;
-  } else {
-    await msg.edit({
-      text: `❌ <b>未知模式</b>\n\n支持模式: 1-5\n\n${getHelpText()}`,
-      parseMode: "html",
-    });
+  } else if (positional.length > 0) {
+    await msg.edit({ text: `❌ <b>参数错误</b>\n\n模式${mode}不需要数字参数`, parseMode: "html" });
     return;
   }
 
@@ -681,245 +634,183 @@ const clean_member = async (msg: Api.Message) => {
     "5": "所有普通成员",
   };
 
-  let chatTitle = (msg.chat as any)?.title || "当前群组";
-  let chatId = msg.peerId;
+  // 解析目标群并校验类型（只支持超级群）
   let channelEntity: any;
-  
-  if (targetChatId) {
-    try {
-      channelEntity = await client.getEntity(targetChatId);
-      if ('title' in channelEntity) {
-        chatTitle = (channelEntity as any).title || "目标群组";
-      }
-      chatId = channelEntity;
-    } catch (error: any) {
-      await msg.edit({
-        text: `❌ <b>错误：</b>无法访问指定群组\n\n请确认群组ID正确且您是该群组成员\n错误: ${htmlEscape(error.message || error.toString())}`,
-        parseMode: "html",
-      });
-      return;
-    }
-  } else {
-    if (!chatId) {
-      await msg.edit({
-        text: "❌ 无法获取群组ID，请在群组中使用或指定chat参数",
-        parseMode: "html",
-      });
-      return;
-    }
-    channelEntity = chatId;
-  }
-  const startMessage = onlySearch ? 
-    `🔍 开始搜索: ${modeNames[mode]}` : 
-    `🧹 开始清理: ${modeNames[mode]}`;
-  
-  await msg.edit({
-    text: `📋 <b>群组清理任务启动</b>\n\n🏷️ 群组: <b>${htmlEscape(chatTitle)}</b>\n🎯 ${startMessage}\n\n⏳ 正在初始化...`,
-    parseMode: "html",
-  });
-  let savedMessageId: number | null = null;
-  let useOriginalMessage = true;
-  let lastUpdateTime = Date.now();
-  const MIN_UPDATE_INTERVAL = 2000;
-  const statusCallback = async (message: string, forceUpdate: boolean = false) => {
-    try {
-      const now = Date.now();
-      if (!forceUpdate && now - lastUpdateTime < MIN_UPDATE_INTERVAL) {
-        return;
-      }
-      lastUpdateTime = now;
-      const progressMessage = `📋 <b>群组清理进度</b>\n\n🏷️ 群组: <b>${htmlEscape(chatTitle)}</b>\n📊 ${message}\n\n⏰ 更新时间: ${new Date().toLocaleTimeString('zh-CN')}`;
-      if (useOriginalMessage) {
-        try {
-          await msg.edit({
-            text: progressMessage,
-            parseMode: "html",
-          });
-        } catch (editError: any) {
-          console.log("原消息编辑失败，切换到收藏夹:", editError);
-          useOriginalMessage = false;
-          const savedMsg = await client.sendMessage("me", {
-            message: `⚠️ <b>原消息已被删除，进度转移到收藏夹</b>\n\n${progressMessage}`,
-            parseMode: "html",
-          });
-          if (savedMsg && typeof savedMsg.id === 'number') {
-            savedMessageId = savedMsg.id;
-          }
-        }
-      } else {
-        if (savedMessageId) {
-          try {
-            await client.editMessage("me", {
-              message: savedMessageId,
-              text: progressMessage,
-              parseMode: "html",
-            });
-          } catch (error) {
-            const newMsg = await client.sendMessage("me", {
-              message: progressMessage,
-              parseMode: "html",
-            });
-            if (newMsg && typeof newMsg.id === 'number') {
-              savedMessageId = newMsg.id;
-            }
-          }
-        } else {
-          const newMsg = await client.sendMessage("me", {
-            message: progressMessage,
-            parseMode: "html",
-          });
-          if (newMsg && typeof newMsg.id === 'number') {
-            savedMessageId = newMsg.id;
-          }
-        }
-      }
-    } catch (error) {
-      console.log("Status update failed:", error);
-    }
-  };
-  
-  let numericChatId: number = 0;
   try {
-    if (typeof chatId === "object" && "channelId" in chatId) {
-      numericChatId = Number((chatId as any).channelId);
-    } else if (typeof chatId === "object" && "chatId" in chatId) {
-      numericChatId = Number((chatId as any).chatId);
-    } else {
-      numericChatId = Number(chatId);
-    }
-  } catch (error) {
-    console.error("Failed to extract numeric chat ID:", error);
-  }
-  if (onlySearch && numericChatId) {
-    const cached = await checkCache(numericChatId, mode, day, statusCallback);
-    if (cached) {
-      try {
-        await generateReport(cached);
-      } catch (error) {
-        console.error("Failed to generate report:", error);
-      }
-      await msg.edit({
-        text: `✅ 搜索完成（缓存）\n\n📊 找到 ${cached.total_found} 名符合条件用户\n📁 报告已保存至 \`${CACHE_DIR}/\`\n\n💡 执行清理: \`${mainPrefix}clean_member ${mode}${day > 0 ? " " + day : ""}\``,
-        parseMode: "html",
-      });
-      return;
-    }
-  }
-  await statusCallback(`👤 获取管理员权限...`, true);
-  const adminIds = await getAdminIds(client, channelEntity);
-  await statusCallback(
-    `🎯 准备${onlySearch ? "搜索" : "清理"}: ${modeNames[mode]} | 管理员: ${adminIds.size}`,
-    true
-  );
-  const result = await streamProcessMembers({
-    client,
-    chatEntity: channelEntity,
-    mode,
-    day,
-    adminIds,
-    onlySearch,
-    maxRemove,
-    statusCallback,
-    modeNames
-  });
-  if (numericChatId) {
-    const cacheData: CacheData = {
-      chat_id: numericChatId,
-      chat_title: chatTitle,
-      mode,
-      day,
-      search_time: new Date().toISOString(),
-      total_found: result.totalFound,
-      users: result.users
-    };
-    setCache(numericChatId, mode, day, cacheData);
-  }
-  let finalMessage = "";
-  if (onlySearch) {
-    finalMessage = `✅ <b>搜索完成</b> - ${modeNames[mode]}\n\n` +
-      `📊 扫描人数: <code>${result.totalScanned}</code> 人\n` +
-      `🎯 符合条件: <code>${result.totalFound}</code> 人\n` +
-      `📁 报告位置: <code>${CACHE_DIR}/</code>\n\n` +
-      `💡 <b>执行清理命令:</b>\n` +
-      `<code>${mainPrefix}clean_member ${mode}${day > 0 ? " " + day : ""}</code>`;
-  } else {
-    const successRate = result.totalFound > 0 
-      ? ((result.totalRemoved / result.totalFound) * 100).toFixed(1) 
-      : "0";
-    const failedCount = result.totalFound - result.totalRemoved;
-    const limitReached = maxRemove && result.totalRemoved >= maxRemove;
-    
-    finalMessage = `🎉 <b>清理完成</b> - ${modeNames[mode]}${limitReached ? " (已达上限)" : ""}\n\n` +
-      `📊 扫描人数: <code>${result.totalScanned}</code> 人\n` +
-      `🎯 符合条件: <code>${result.totalFound}</code> 人\n` +
-      `✅ 成功移出: <code>${result.totalRemoved}</code> 人` +
-      (maxRemove ? ` / 上限 <code>${maxRemove}</code>` : "") + `\n` +
-      `❌ 失败/跳过: <code>${failedCount}</code> 人\n` +
-      `📈 成功率: <code>${successRate}%</code>\n` +
-      `📁 报告位置: <code>${CACHE_DIR}/</code>`;
-  }
-  try {
-    if (useOriginalMessage) {
-      await msg.edit({
-        text: finalMessage,
-        parseMode: "html",
-      });
-    } else {
-      if (savedMessageId) {
-        await client.editMessage("me", {
-          message: savedMessageId,
-          text: finalMessage,
-          parseMode: "html",
-        });
-      } else {
-        await client.sendMessage("me", {
-          message: finalMessage,
-          parseMode: "html",
-        });
-      }
-    }
-  } catch (error) {
-    console.error("显示最终结果失败:", error);
-    await client.sendMessage("me", {
-      message: finalMessage,
+    channelEntity = targetChatId !== undefined
+      ? await client.getEntity(targetChatId as any)
+      : await client.getEntity(msg.peerId as any);
+  } catch (error: any) {
+    await msg.edit({
+      text: `❌ <b>错误：</b>无法访问目标群组\n\n请确认群组ID正确且您是该群组成员\n错误: ${htmlEscape(error.message || error.toString())}`,
       parseMode: "html",
     });
+    return;
   }
-  if (!useOriginalMessage) {
-    try {
-      const reportMessage = `📋 <b>群组清理最终报告</b>\n\n` +
-        `🏷️ 群组: <b>${htmlEscape(chatTitle)}</b>\n` +
-        `🔧 模式: ${modeNames[mode]}\n` +
-        `📅 时间: ${new Date().toLocaleString('zh-CN')}\n\n` +
-        `⚠️ 注意：原消息已被删除，报告已转移到收藏夹\n\n` +
-        finalMessage;
-      
-      await client.sendMessage("me", {
-        message: reportMessage,
-        parseMode: "html",
-      });
-      console.log("完整报告已发送到收藏夹");
-    } catch (error) {
-      console.error("发送完整报告失败:", error);
-    }
+  if (!(channelEntity instanceof Api.Channel) || !channelEntity.megagroup) {
+    await msg.edit({ text: "❌ 只支持超级群（普通群/私聊/频道不支持成员清理）", parseMode: "html" });
+    return;
   }
-  
-  if (!onlySearch && result.failedUsers.length > 0 && numericChatId) {
-    try {
-      const failedReportPath = await generateFailedReport(result.failedUsers, chatTitle, numericChatId);
-      await client.sendMessage("me", {
-        message: `⚠️ <b>清理失败用户报告</b>\n\n` +
-          `🏷️ 群组: <b>${htmlEscape(chatTitle)}</b>\n` +
-          `❌ 失败数量: <code>${result.failedUsers.length}</code> 人\n` +
-          `📁 报告文件: <code>${path.basename(failedReportPath)}</code>\n\n` +
-          `📊 详细信息请查看 CSV 文件`,
-        parseMode: "html",
-        file: failedReportPath
-      });
-      console.log(`失败用户报告已发送到收藏夹: ${failedReportPath}`);
-    } catch (error) {
-      console.error("生成或发送失败报告失败:", error);
+  const chatTitle = channelEntity.title || "目标群组";
+  const numericChatId = Number(channelEntity.id);
+
+  if (!(await checkAdminPermissions(client, channelEntity, !onlySearch))) {
+    await msg.edit({
+      text: onlySearch ? "❌ 权限不足，需要目标群管理员权限" : "❌ 权限不足，需要目标群管理员且有封禁用户权限",
+      parseMode: "html",
+    });
+    return;
+  }
+
+  const lockKey = String(numericChatId);
+  if (runningChats.has(lockKey)) {
+    await msg.edit({ text: "❌ 该群已有清理任务在运行，等它结束再发", parseMode: "html" });
+    return;
+  }
+  runningChats.add(lockKey);
+
+  try {
+    await msg.edit({
+      text: `📋 <b>群组清理任务启动</b>\n\n🏷️ 群组: <b>${htmlEscape(chatTitle)}</b>\n🎯 ${onlySearch ? "🔍 开始搜索" : "🧹 开始清理"}: ${modeNames[mode]}\n\n⏳ 正在初始化...`,
+      parseMode: "html",
+    });
+    let savedMessageId: number | null = null;
+    let useOriginalMessage = true;
+    let lastUpdateTime = Date.now();
+    const statusCallback = async (message: string, forceUpdate: boolean = false) => {
+      try {
+        const now = Date.now();
+        if (!forceUpdate && now - lastUpdateTime < 2000) return;
+        lastUpdateTime = now;
+        const progressMessage = `📋 <b>群组清理进度</b>\n\n🏷️ 群组: <b>${htmlEscape(chatTitle)}</b>\n📊 ${message}\n\n⏰ 更新时间: ${new Date().toLocaleTimeString('zh-CN')}`;
+        if (useOriginalMessage) {
+          try {
+            await msg.edit({ text: progressMessage, parseMode: "html" });
+          } catch {
+            useOriginalMessage = false;
+            const savedMsg = await client.sendMessage("me", {
+              message: `⚠️ <b>原消息已被删除，进度转移到收藏夹</b>\n\n${progressMessage}`,
+              parseMode: "html",
+            });
+            if (savedMsg && typeof savedMsg.id === 'number') savedMessageId = savedMsg.id;
+          }
+        } else if (savedMessageId) {
+          try {
+            await client.editMessage("me", { message: savedMessageId, text: progressMessage, parseMode: "html" });
+          } catch {
+            const newMsg = await client.sendMessage("me", { message: progressMessage, parseMode: "html" });
+            if (newMsg && typeof newMsg.id === 'number') savedMessageId = newMsg.id;
+          }
+        } else {
+          const newMsg = await client.sendMessage("me", { message: progressMessage, parseMode: "html" });
+          if (newMsg && typeof newMsg.id === 'number') savedMessageId = newMsg.id;
+        }
+      } catch (error) {
+        console.log("Status update failed:", error);
+      }
+    };
+
+    await statusCallback(`👤 获取管理员名单...`, true);
+    const adminIds = await getAdminIds(client, channelEntity);
+    const me = await client.getMe();
+    if (!adminIds.has(Number(me.id))) {
+      throw new Error("管理员名单里没有自己，已中止以防误踢");
     }
+    await statusCallback(
+      `🎯 准备${onlySearch ? "搜索" : "清理"}: ${modeNames[mode]} | 管理员: ${adminIds.size}（管理员/机器人/新成员自动跳过）`,
+      true
+    );
+    const result = await streamProcessMembers({
+      client,
+      chatEntity: channelEntity,
+      mode,
+      day,
+      adminIds,
+      onlySearch,
+      maxRemove,
+      statusCallback,
+      modeNames
+    });
+
+    // 报告每次都生成（旧版只有走缓存时才生成，提示的报告其实不存在）
+    let reportPath = "";
+    try {
+      reportPath = await generateReport({
+        chat_id: numericChatId,
+        chat_title: chatTitle,
+        mode,
+        day,
+        search_time: new Date().toISOString(),
+        total_found: result.totalFound,
+        users: result.users,
+      });
+    } catch (error) {
+      console.error("Failed to generate report:", error);
+    }
+
+    let finalMessage = "";
+    if (onlySearch) {
+      finalMessage = `✅ <b>搜索完成</b> - ${modeNames[mode]}\n\n` +
+        `📊 扫描人数: <code>${result.totalScanned}</code> 人\n` +
+        `🎯 符合条件: <code>${result.totalFound}</code> 人\n` +
+        `🛡️ 跳过保护: <code>${result.skippedProtected}</code> 人（管理员/机器人/新成员）\n` +
+        (result.skippedErrors ? `⚠️ 查询失败跳过: <code>${result.skippedErrors}</code> 人\n` : "") +
+        (reportPath ? `📁 报告: <code>${path.basename(reportPath)}</code>\n` : "") +
+        `\n💡 <b>执行清理命令:</b>\n` +
+        `<code>${mainPrefix}clean_member ${mode}${day > 0 ? " " + day : ""}${targetChatId !== undefined ? " chat:" + targetChatId : ""}</code>`;
+    } else {
+      const successRate = result.totalFound > 0
+        ? ((result.totalRemoved / result.totalFound) * 100).toFixed(1)
+        : "0";
+      const limitReached = maxRemove && result.totalRemoved >= maxRemove;
+      finalMessage = `🎉 <b>清理完成</b> - ${modeNames[mode]}${limitReached ? " (已达上限)" : ""}\n\n` +
+        `📊 扫描人数: <code>${result.totalScanned}</code> 人\n` +
+        `🎯 符合条件: <code>${result.totalFound}</code> 人\n` +
+        `✅ 成功移出: <code>${result.totalRemoved}</code> 人` +
+        (maxRemove ? ` / 上限 <code>${maxRemove}</code>` : "") + `\n` +
+        `❌ 失败: <code>${result.failedUsers.length}</code> 人\n` +
+        `🛡️ 跳过保护: <code>${result.skippedProtected}</code> 人\n` +
+        (result.skippedErrors ? `⚠️ 查询失败跳过: <code>${result.skippedErrors}</code> 人\n` : "") +
+        `📈 成功率: <code>${successRate}%</code>\n` +
+        (reportPath ? `📁 报告: <code>${path.basename(reportPath)}</code>` : "");
+    }
+    try {
+      if (useOriginalMessage) {
+        await msg.edit({ text: finalMessage, parseMode: "html" });
+      } else if (savedMessageId) {
+        await client.editMessage("me", { message: savedMessageId, text: finalMessage, parseMode: "html" });
+      } else {
+        await client.sendMessage("me", { message: finalMessage, parseMode: "html" });
+      }
+    } catch (error) {
+      console.error("显示最终结果失败:", error);
+      await client.sendMessage("me", { message: finalMessage, parseMode: "html" });
+    }
+
+    if (!onlySearch && result.failedUsers.length > 0) {
+      try {
+        const failedReportPath = await generateFailedReport(result.failedUsers, chatTitle, numericChatId);
+        await client.sendMessage("me", {
+          message: `⚠️ <b>清理失败用户报告</b>\n\n` +
+            `🏷️ 群组: <b>${htmlEscape(chatTitle)}</b>\n` +
+            `❌ 失败数量: <code>${result.failedUsers.length}</code> 人\n` +
+            `📁 报告文件: <code>${path.basename(failedReportPath)}</code>`,
+          parseMode: "html",
+          file: failedReportPath
+        });
+      } catch (error) {
+        console.error("生成或发送失败报告失败:", error);
+      }
+    }
+  } catch (error: any) {
+    console.error("clean_member failed:", error);
+    try {
+      await msg.edit({ text: `❌ <b>清理失败</b>\n\n${htmlEscape(error.message || error.toString())}`, parseMode: "html" });
+    } catch {
+      await client.sendMessage("me", { message: `❌ clean_member 失败: ${htmlEscape(error.message || error.toString())}`, parseMode: "html" }).catch(() => {});
+    }
+  } finally {
+    runningChats.delete(lockKey);
   }
 };
 
@@ -927,9 +818,6 @@ class CleanMemberPlugin extends Plugin {
 
   description: string = getHelpText();
 
-  cleanup(): void {
-    cache.clear();
-  }
 
   cmdHandlers: Record<string, (msg: Api.Message) => Promise<void>> = {
     clean_member
