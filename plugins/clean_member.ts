@@ -262,9 +262,9 @@ function getLastOnlineDays(user: Api.User): number | null {
       return days;
     }
   } else if (user.status instanceof Api.UserStatusLastWeek) {
-    return 3; // 隐私状态是区间：LastWeek 只保证超过约3天，不能当7天
+    return 7;
   } else if (user.status instanceof Api.UserStatusLastMonth) {
-    return 7; // LastMonth 只保证超过约7天，不能当30天误踢
+    return 30;
   }
   return null;
 }
@@ -327,21 +327,12 @@ async function streamProcessMembers(options: StreamProcessOptions): Promise<Stre
       }));
       if ("users" in participantsResult && participantsResult.users.length > 0) {
         const users = participantsResult.users as Api.User[];
-        const joinDate = new Map<number, number>();
-        const leftIds = new Set<number>();
-        for (const part of ((participantsResult as any).participants || [])) {
-          const pid = Number(part.userId);
-          if (part.date) joinDate.set(pid, Number(part.date));
-          if (part.left) leftIds.add(pid);
-        }
         result.totalScanned += users.length;
         for (const user of users) {
           const uid = Number(user.id);
           if (seenIds.has(uid)) continue;
           seenIds.add(uid);
-          if (adminIds.has(uid) || user.bot || leftIds.has(uid)) { result.skippedProtected++; continue; }
-          const joinedAt = joinDate.get(uid);
-          const joinedDaysAgo = joinedAt ? (Date.now() / 1000 - joinedAt) / 86400 : null;
+          if (adminIds.has(uid)) { result.skippedProtected++; continue; }
           let shouldProcess = false;
           if (mode === "1") {
             const lastOnlineDays = getLastOnlineDays(user);
@@ -349,7 +340,6 @@ async function streamProcessMembers(options: StreamProcessOptions): Promise<Stre
               shouldProcess = true;
             }
           } else if (mode === "2") {
-            if (joinedDaysAgo !== null && joinedDaysAgo <= day) { result.skippedProtected++; continue; }
             try {
               const userEntity = await client.getInputEntity(uid);
               const minDate = Math.floor(Date.now() / 1000) - day * 24 * 60 * 60;
@@ -376,7 +366,6 @@ async function streamProcessMembers(options: StreamProcessOptions): Promise<Stre
               continue;
             }
           } else if (mode === "3") {
-            if (joinedDaysAgo !== null && joinedDaysAgo < 7) { result.skippedProtected++; continue; }
             try {
               const userEntity = await client.getInputEntity(uid);
               const res = await client.invoke(new Api.messages.Search({
@@ -539,8 +528,7 @@ function getHelpText(): string {
 • <code>chat:-100xxx</code> - 指定群组ID(跨群查询)
 • <code>limit:100</code> - 限制最多移出100人
 • <code>search</code> - 仅搜索不移出（预览模式）
-• 管理员/机器人自动跳过；模式2入群未满天数、模式3入群未满7天自动跳过
-• 模式1/2 天数最少7天；参数写错直接报错，不会执行
+• 管理员自动跳过；参数写错直接报错，不会执行
 
 <b>💡 使用示例:</b>
 • <code>${mainPrefix}clean_member 1 30 search</code>
@@ -588,8 +576,8 @@ const clean_member = async (msg: Api.Message) => {
       onlySearch = true;
     } else if (lower.startsWith("limit:")) {
       const v = arg.slice(6);
-      if (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > 10000) {
-        await msg.edit({ text: "❌ <b>参数错误</b>\n\nlimit 必须是 1-10000 的整数，如 <code>limit:50</code>", parseMode: "html" });
+      if (!/^\d+$/.test(v) || Number(v) < 1) {
+        await msg.edit({ text: "❌ <b>参数错误</b>\n\nlimit 必须是正整数，如 <code>limit:50</code>", parseMode: "html" });
         return;
       }
       maxRemove = Number(v);
@@ -613,14 +601,11 @@ const clean_member = async (msg: Api.Message) => {
       return;
     }
     day = Number(positional[0]);
-    if (day < 1 || day > 3650) {
-      await msg.edit({ text: "❌ <b>参数错误</b>\n\n参数必须在 1-3650 之间", parseMode: "html" });
+    if (day < 1) {
+      await msg.edit({ text: "❌ <b>参数错误</b>\n\n参数必须为正整数", parseMode: "html" });
       return;
     }
-    if ((mode === "1" || mode === "2") && day < 7) {
-      await msg.edit({ text: "❌ <b>参数错误</b>\n\n模式1/2 天数最少 7 天（上线状态精度有限，太小会误踢）", parseMode: "html" });
-      return;
-    }
+    if (mode === "1" || mode === "2") day = Math.max(day, 7);
   } else if (positional.length > 0) {
     await msg.edit({ text: `❌ <b>参数错误</b>\n\n模式${mode}不需要数字参数`, parseMode: "html" });
     return;
@@ -717,7 +702,7 @@ const clean_member = async (msg: Api.Message) => {
       throw new Error("管理员名单里没有自己，已中止以防误踢");
     }
     await statusCallback(
-      `🎯 准备${onlySearch ? "搜索" : "清理"}: ${modeNames[mode]} | 管理员: ${adminIds.size}（管理员/机器人/新成员自动跳过）`,
+      `🎯 准备${onlySearch ? "搜索" : "清理"}: ${modeNames[mode]} | 管理员: ${adminIds.size}（管理员自动跳过）`,
       true
     );
     const result = await streamProcessMembers({
@@ -753,7 +738,7 @@ const clean_member = async (msg: Api.Message) => {
       finalMessage = `✅ <b>搜索完成</b> - ${modeNames[mode]}\n\n` +
         `📊 扫描人数: <code>${result.totalScanned}</code> 人\n` +
         `🎯 符合条件: <code>${result.totalFound}</code> 人\n` +
-        `🛡️ 跳过保护: <code>${result.skippedProtected}</code> 人（管理员/机器人/新成员）\n` +
+        `🛡️ 跳过管理员: <code>${result.skippedProtected}</code> 人\n` +
         (result.skippedErrors ? `⚠️ 查询失败跳过: <code>${result.skippedErrors}</code> 人\n` : "") +
         (reportPath ? `📁 报告: <code>${path.basename(reportPath)}</code>\n` : "") +
         `\n💡 <b>执行清理命令:</b>\n` +
@@ -769,7 +754,7 @@ const clean_member = async (msg: Api.Message) => {
         `✅ 成功移出: <code>${result.totalRemoved}</code> 人` +
         (maxRemove ? ` / 上限 <code>${maxRemove}</code>` : "") + `\n` +
         `❌ 失败: <code>${result.failedUsers.length}</code> 人\n` +
-        `🛡️ 跳过保护: <code>${result.skippedProtected}</code> 人\n` +
+        `🛡️ 跳过管理员: <code>${result.skippedProtected}</code> 人\n` +
         (result.skippedErrors ? `⚠️ 查询失败跳过: <code>${result.skippedErrors}</code> 人\n` : "") +
         `📈 成功率: <code>${successRate}%</code>\n` +
         (reportPath ? `📁 报告: <code>${path.basename(reportPath)}</code>` : "");
